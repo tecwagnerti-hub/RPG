@@ -1166,7 +1166,7 @@ private fun ExploreHudOverlay(
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = metrics.s(if (metrics.isPortrait) 48.dp else 10.dp, min = 26.dp))
+                    .padding(top = if (metrics.isPortrait) metrics.s(48.dp, min = 26.dp) else metrics.s(10.dp, min = 4.dp))
                     .widthIn(max = (metrics.width * 0.88f).coerceAtLeast(140.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),

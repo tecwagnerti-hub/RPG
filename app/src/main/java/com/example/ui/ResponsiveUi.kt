@@ -60,12 +60,14 @@ data class GameUiMetrics(
 
     /** Scales a base Dp dimension cleanly with the current window's uiScale. */
     fun s(base: Dp, min: Dp = 1.dp, max: Dp = base * 1.12f): Dp {
-        return (base * uiScale).coerceIn(min, max)
+        val safeMax = maxOf(min, max)
+        return (base * uiScale).coerceIn(min, safeMax)
     }
 
     /** Scales a base Sp dimension cleanly with the current window's fontScale. */
     fun sp(base: Float, min: Float = 7f, max: Float = base * 1.08f): TextUnit {
-        return (base * fontScale).coerceIn(min, max).sp
+        val safeMax = maxOf(min, max)
+        return (base * fontScale).coerceIn(min, safeMax).sp
     }
 
     /** Scaled corner radius for cards and dialogs. */
