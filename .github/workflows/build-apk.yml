@@ -48,15 +48,39 @@ jobs:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Delete previous latest release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release delete latest --yes --cleanup-tag || true
+      - name: Prepare release version and APK
+        id: prepare_release
+        run: |
+          GRADLE_FILE=""
+          if [ -f app/build.gradle.kts ]; then
+            GRADLE_FILE="app/build.gradle.kts"
+          elif [ -f app/build.gradle ]; then
+            GRADLE_FILE="app/build.gradle"
+          fi
+
+          VERSION=""
+          if [ -n "$GRADLE_FILE" ]; then
+            VERSION=$(grep -oE 'versionName[[:space:]]*=?[[:space:]]*"[^"]+"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+          fi
+          if [ -z "$VERSION" ]; then
+            VERSION="0.0"
+          fi
+
+          TAG="v${VERSION}-build.${{ github.run_number }}"
+          APK_NAME="LaminaNegra-v${VERSION}-build${{ github.run_number }}.apk"
+          APK_PATH="app/build/outputs/apk/debug/${APK_NAME}"
+
+          mv app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Última Versão APK
+          tag_name: ${{ steps.prepare_release.outputs.tag }}
+          name: Versão ${{ steps.prepare_release.outputs.version }} (Build ${{ github.run_number }})
+          generate_release_notes: true
           make_latest: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: ${{ steps.prepare_release.outputs.apk_path }}
