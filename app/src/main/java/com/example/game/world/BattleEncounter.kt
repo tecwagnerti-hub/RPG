@@ -143,7 +143,7 @@ object CombatHitRules {
 
     /**
      * Computes enemy ACT-zone charge speed (units/sec across the 25-unit COM→ACT segment).
-     * Dryad boss parts cast like a fast 3-star mage/fighter (readable & cancellable, never instant).
+     * Tuned so both regular foes and Dryad boss parts give players a clear, readable window to react/cancel.
      */
     fun enemyActSpeedFor(
         isBossPart: Boolean,
@@ -153,19 +153,19 @@ object CombatHitRules {
     ): Float {
         if (isBossPart) {
             return if (isSkill && skill != null) {
-                RpgCatalog.effectiveCastSpeed(skill, 3).coerceIn(10.0f, 14.5f)
+                (RpgCatalog.effectiveCastSpeed(skill, 3) * 0.56f).coerceIn(5.6f, 8.2f)
             } else if (isSkill) {
-                12.0f
+                6.8f
             } else {
-                (baseIpSpeed * 1.15f).coerceIn(12.2f, 15.0f)
+                (baseIpSpeed * 0.90f).coerceIn(6.2f, 8.6f)
             }
         }
         return if (isSkill && skill != null) {
-            (skill.baseCastSpeed * 0.90f).coerceIn(5.8f, 11.2f)
+            (skill.baseCastSpeed * 0.58f).coerceIn(3.8f, 6.8f)
         } else if (isSkill) {
-            7.4f
+            4.8f
         } else {
-            (baseIpSpeed * 1.25f).coerceIn(10.5f, 18.0f)
+            (baseIpSpeed * 0.95f).coerceIn(5.6f, 9.2f)
         }
     }
 
@@ -375,19 +375,22 @@ object BattleFormationGenerator {
         }
     }
 
+    const val MONSTER_THREAT_MULT = 1.35f
+    const val BOSS_DAMAGE_MULT = 1.22f
+
     fun baseIpSpeedFor(type: MonsterArchetype): Float = when (type) {
-        MonsterArchetype.STALKER -> 10.2f
-        MonsterArchetype.SPECTRAL_WOLF -> 11.0f
-        MonsterArchetype.WRAITH -> 9.4f
-        MonsterArchetype.BRUTE -> 7.4f
-        MonsterArchetype.CAVE_CRAWLER -> 9.8f
-        MonsterArchetype.STONE_GOLEM -> 7.6f
-        MonsterArchetype.ABYSSAL_BAT -> 12.2f
-        MonsterArchetype.DRYAD_CORE -> 11.2f
-        MonsterArchetype.DRYAD_LEFT_ARM -> 12.6f
-        MonsterArchetype.DRYAD_RIGHT_ARM -> 11.8f
-        MonsterArchetype.FROG_AGILE -> 20.4f
-        MonsterArchetype.FROG_MAGIC_RES -> 9.6f
+        MonsterArchetype.STALKER -> 6.8f
+        MonsterArchetype.SPECTRAL_WOLF -> 7.3f
+        MonsterArchetype.WRAITH -> 6.2f
+        MonsterArchetype.BRUTE -> 4.9f
+        MonsterArchetype.CAVE_CRAWLER -> 6.5f
+        MonsterArchetype.STONE_GOLEM -> 5.0f
+        MonsterArchetype.ABYSSAL_BAT -> 8.2f
+        MonsterArchetype.DRYAD_CORE -> 7.4f
+        MonsterArchetype.DRYAD_LEFT_ARM -> 8.4f
+        MonsterArchetype.DRYAD_RIGHT_ARM -> 7.8f
+        MonsterArchetype.FROG_AGILE -> 13.2f
+        MonsterArchetype.FROG_MAGIC_RES -> 6.4f
     }
 
     fun scaleEnemyHp(baseHp: Int, isLeader: Boolean, groupSize: Int): Int {
@@ -400,9 +403,9 @@ object BattleFormationGenerator {
     }
 
     fun battleDamageScale(groupSize: Int): Float = when {
-        groupSize <= 1 -> 0.95f
-        groupSize == 2 -> 0.66f
-        else -> 0.50f
+        groupSize <= 1 -> 1.20f
+        groupSize == 2 -> 0.94f
+        else -> 0.78f
     }
 
     fun monsterHpMultiplier(monsterLevel: Int): Float {
@@ -412,7 +415,7 @@ object BattleFormationGenerator {
 
     fun monsterAtkMultiplier(monsterLevel: Int): Float {
         val lv = monsterLevel.coerceIn(1, RpgCatalog.MAX_HERO_LEVEL)
-        return 1f + (lv - 1) * 0.10f
+        return 1f + (lv - 1) * 0.14f
     }
 
     fun monsterDefForLevel(baseDef: Float, monsterLevel: Int): Float {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -185,7 +186,7 @@ fun OptionsScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -196,9 +197,11 @@ fun OptionsScreen(
             )
             .clickable(onClick = onDismiss)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val isCompactW = maxWidth < 480.dp
+        val isShortH = maxHeight < 420.dp
         Surface(
             color = BarkSurface.copy(alpha = 0.97f),
             shape = RoundedCornerShape(18.dp),
@@ -206,37 +209,40 @@ fun OptionsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 780.dp)
-                .fillMaxHeight(0.92f)
+                .fillMaxHeight(if (isShortH) 0.96f else 0.92f)
                 .clickable(enabled = false) {},
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(if (isCompactW || isShortH) 12.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isShortH) 8.dp else 12.dp),
             ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "OPÇÕES",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.2.sp,
+                                letterSpacing = 2.0.sp,
                             ),
                             color = AmberGold,
+                            maxLines = 1,
                         )
                         Text(
                             text = "Ajuste desempenho gráfico, áudio e controles ao seu dispositivo",
                             style = MaterialTheme.typography.labelSmall,
                             color = AshMuted,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
                             onClick = { onUpdateSettings(GameSettings()) },
                             color = StoneSurfaceHigh,
@@ -245,12 +251,14 @@ fun OptionsScreen(
                             modifier = Modifier.heightIn(min = 48.dp).testTag("options_reset_button"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
+                                modifier = Modifier.padding(horizontal = if (isCompactW) 10.dp else 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(Icons.Default.RestartAlt, contentDescription = "Padrão", tint = AshMuted, modifier = Modifier.size(18.dp))
-                                Text("Padrão", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite)
+                                if (!isCompactW) {
+                                    Text("Padrão", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite, maxLines = 1)
+                                }
                             }
                         }
                         Surface(
@@ -306,6 +314,8 @@ fun OptionsScreen(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     ),
                                     color = if (selected) AmberGlow else ParchmentWhite,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
                         }

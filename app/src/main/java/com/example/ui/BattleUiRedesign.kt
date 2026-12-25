@@ -164,6 +164,8 @@ enum class BattleSkillTab(val label: String, val resource: SkillResource, val gr
 internal fun GrandiaXtremePartyStrip(
     hud: HudSnapshot,
     modifier: Modifier = Modifier,
+    availableWidthDp: androidx.compose.ui.unit.Dp = 760.dp,
+    compact: Boolean = false,
 ) {
     val showLina = hud.linaJoined || hud.battle?.linaInBattle == true
     val showRafah = hud.rafahJoined || hud.battle?.rafahInBattle == true
@@ -198,9 +200,15 @@ internal fun GrandiaXtremePartyStrip(
     val linaAlpha by animateFloatAsState(if ((isHeroActive || isRafahActive) && !isLinaActive) 0.58f else 1.0f, label = "lina_plate_alpha")
     val rafahAlpha by animateFloatAsState(if ((isHeroActive || isLinaActive) && !isRafahActive) 0.58f else 1.0f, label = "rafah_plate_alpha")
 
+    val gapDp = if (compact) 4.dp else 8.dp
+    val partyCount = 1 + (if (showLina) 1 else 0) + (if (showRafah) 1 else 0)
+    val totalGap = gapDp * (partyCount - 1).coerceAtLeast(0)
+    val perPlateMax = ((availableWidthDp - totalGap) / partyCount).coerceAtLeast(86.dp)
+    val heroPlateW = minOf(192.dp, perPlateMax)
+    val allyPlateW = minOf(188.dp, perPlateMax)
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(gapDp),
         verticalAlignment = Alignment.Top,
     ) {
         GrandiaPartyMemberPlate(
@@ -218,7 +226,8 @@ internal fun GrandiaXtremePartyStrip(
             isAttacking = isHeroAttacking,
             scale = heroScale,
             alpha = heroAlpha,
-            widthDp = 192.dp,
+            widthDp = heroPlateW,
+            compact = compact,
             portraitBorderColor = GrandiaGoldMid,
             nameColor = Color(0xFFEAF7FF),
             hpNumColor = GrandiaHpNum,
@@ -248,7 +257,8 @@ internal fun GrandiaXtremePartyStrip(
                 isAttacking = isLinaAttacking,
                 scale = linaScale,
                 alpha = linaAlpha,
-                widthDp = 188.dp,
+                widthDp = allyPlateW,
+                compact = compact,
                 portraitBorderColor = Color(0xFFE05B78),
                 nameColor = Color(0xFFFFDCE6),
                 hpNumColor = Color(0xFFFFD8E0),
@@ -279,7 +289,8 @@ internal fun GrandiaXtremePartyStrip(
                 isAttacking = isRafahAttacking,
                 scale = rafahScale,
                 alpha = rafahAlpha,
-                widthDp = 188.dp,
+                widthDp = allyPlateW,
+                compact = compact,
                 portraitBorderColor = Color(0xFFF2A81D),
                 nameColor = Color(0xFFFFECC2),
                 hpNumColor = Color(0xFFFFE59E),
@@ -294,14 +305,16 @@ internal fun GrandiaXtremePartyStrip(
             )
         }
 
-        // Reserve empty space for future party members without drawing dim placeholder bars
-        val activePartyCount = 1 + (if (showLina) 1 else 0) + (if (showRafah) 1 else 0)
-        repeat(maxOf(0, 3 - activePartyCount)) {
-            Spacer(
-                modifier = Modifier
-                    .width(96.dp)
-                    .height(60.dp),
-            )
+        // Reserve empty space for future party members on roomy screens without drawing dim placeholder bars
+        if (!compact) {
+            val activePartyCount = 1 + (if (showLina) 1 else 0) + (if (showRafah) 1 else 0)
+            repeat(maxOf(0, 3 - activePartyCount)) {
+                Spacer(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .height(60.dp),
+                )
+            }
         }
     }
 }
@@ -323,6 +336,7 @@ private fun GrandiaPartyMemberPlate(
     scale: Float,
     alpha: Float,
     widthDp: androidx.compose.ui.unit.Dp,
+    compact: Boolean = false,
     portraitBorderColor: Color,
     nameColor: Color,
     hpNumColor: Color,
@@ -358,7 +372,7 @@ private fun GrandiaPartyMemberPlate(
         Box(
             modifier = Modifier
                 .width(widthDp)
-                .height(60.dp)
+                .height(if (compact) 52.dp else 60.dp)
                 .clip(plateShape)
                 .background(
                     Brush.verticalGradient(
@@ -375,14 +389,14 @@ private fun GrandiaPartyMemberPlate(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 2.5.dp, end = 5.dp, top = 2.5.dp, bottom = 2.5.dp),
+                    .padding(start = if (compact) 2.dp else 2.5.dp, end = if (compact) 3.5.dp else 5.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 3.5.dp else 5.dp),
             ) {
                 // Framed square portrait with embedded level ribbon (uses 0 extra layout space)
                 Box(
                     modifier = Modifier
-                        .size(50.dp)
+                        .size(if (compact) 36.dp else 50.dp)
                         .border(1.3.dp, portraitBorderColor, RoundedCornerShape(3.dp))
                         .clip(RoundedCornerShape(3.dp)),
                 ) {
@@ -806,8 +820,12 @@ internal fun CompactTopRightBattleControls(
 internal fun GrandiaXtremeIpWheel(
     battle: BattleHudInfo,
     modifier: Modifier = Modifier,
+    wheelScale: Float = 1f,
 ) {
-    val wheelDp = 148.dp
+    val s = wheelScale.coerceIn(0.68f, 1.05f)
+    val boxW = 168.dp * s
+    val boxH = 152.dp * s
+    val wheelDp = 148.dp * s
     val waitStartDeg = -125f
     val waitSweepDeg = 255f
     val comDeg = 130f
@@ -825,7 +843,7 @@ internal fun GrandiaXtremeIpWheel(
 
     Box(
         modifier = modifier
-            .size(width = 168.dp, height = 152.dp)
+            .size(width = boxW, height = boxH)
             .testTag("battle_ip_gauge"),
     ) {
         // Core circular metallic Grandia Xtreme dial
@@ -833,7 +851,7 @@ internal fun GrandiaXtremeIpWheel(
             modifier = Modifier
                 .size(wheelDp)
                 .align(Alignment.CenterEnd)
-                .padding(4.dp),
+                .padding(4.dp * s),
         ) {
             val c = Offset(size.width * 0.52f, size.height * 0.50f)
             val outerR = size.minDimension * 0.45f
@@ -1018,18 +1036,18 @@ internal fun GrandiaXtremeIpWheel(
 
         // Orbiting combatant tokens along the circular dial
         val density = LocalDensity.current
-        val cxPx = with(density) { (168.dp - wheelDp + wheelDp * 0.52f).toPx() }
-        val cyPx = with(density) { (152.dp * 0.50f).toPx() }
-        val enemyOrbitPx = with(density) { 49.dp.toPx() }
-        val heroOrbitPx = with(density) { 38.dp.toPx() }
+        val cxPx = with(density) { (boxW - wheelDp + wheelDp * 0.52f).toPx() }
+        val cyPx = with(density) { (boxH * 0.50f).toPx() }
+        val enemyOrbitPx = with(density) { (49.dp * s).toPx() }
+        val heroOrbitPx = with(density) { (38.dp * s).toPx() }
 
         val living = battle.enemies.filter { it.alive }
         living.forEachIndexed { idx, foe ->
             val deg = ipToAngleDeg(foe.ip.ipProgress)
             val rad = deg * PI / 180.0
-            val pSize = if (foe.slotId == battle.selectedEnemySlotId) 24.dp else 21.dp
+            val pSize = (if (foe.slotId == battle.selectedEnemySlotId) 24.dp else 21.dp) * s
             val halfPx = with(density) { (pSize / 2f).toPx() }
-            val nudge = if (idx % 2 == 1) 5.dp else 0.dp
+            val nudge = if (idx % 2 == 1) 5.dp * s else 0.dp
             val rPx = enemyOrbitPx + with(density) { nudge.toPx() }
             val xPx = (cxPx + cos(rad) * rPx - halfPx).roundToInt()
             val yPx = (cyPx + sin(rad) * rPx - halfPx).roundToInt()
@@ -1052,7 +1070,7 @@ internal fun GrandiaXtremeIpWheel(
 
         val hDeg = ipToAngleDeg(battle.heroIp.ipProgress)
         val hRad = hDeg * PI / 180.0
-        val hSize = 26.dp
+        val hSize = 26.dp * s
         val hHalfPx = with(density) { (hSize / 2f).toPx() }
         val hxPx = (cxPx + cos(hRad) * heroOrbitPx - hHalfPx).roundToInt()
         val hyPx = (cyPx + sin(hRad) * heroOrbitPx - hHalfPx).roundToInt()
@@ -1069,9 +1087,9 @@ internal fun GrandiaXtremeIpWheel(
         if (battle.linaInBattle && linaIp != null) {
             val lDeg = ipToAngleDeg(linaIp.ipProgress)
             val lRad = lDeg * PI / 180.0
-            val lSize = 25.dp
+            val lSize = 25.dp * s
             val lHalfPx = with(density) { (lSize / 2f).toPx() }
-            val lOrbitPx = with(density) { 31.dp.toPx() }
+            val lOrbitPx = with(density) { (31.dp * s).toPx() }
             val lxPx = (cxPx + cos(lRad) * lOrbitPx - lHalfPx).roundToInt()
             val lyPx = (cyPx + sin(lRad) * lOrbitPx - lHalfPx).roundToInt()
             IpPortraitBadge(
@@ -1089,9 +1107,9 @@ internal fun GrandiaXtremeIpWheel(
         if (battle.rafahInBattle && rafahIp != null) {
             val rDeg = ipToAngleDeg(rafahIp.ipProgress)
             val rRad = rDeg * PI / 180.0
-            val rSize = 25.dp
+            val rSize = 25.dp * s
             val rHalfPx = with(density) { (rSize / 2f).toPx() }
-            val rOrbitPx = with(density) { 27.dp.toPx() }
+            val rOrbitPx = with(density) { (27.dp * s).toPx() }
             val rxPx = (cxPx + cos(rRad) * rOrbitPx - rHalfPx).roundToInt()
             val ryPx = (cyPx + sin(rRad) * rOrbitPx - rHalfPx).roundToInt()
             IpPortraitBadge(
@@ -1129,7 +1147,9 @@ internal fun GrandiaXtremeCommandRing(
     onChangeIndex: (Int) -> Unit,
     onConfirm: (BattleCarouselOption) -> Unit,
     modifier: Modifier = Modifier,
+    ringScale: Float = 1f,
 ) {
+    val ringS = ringScale.coerceIn(0.68f, 1.02f)
     val options = BattleCarouselOption.entries
     val count = options.size
     var dragAccumX by remember { mutableFloatStateOf(0f) }
@@ -1184,8 +1204,8 @@ internal fun GrandiaXtremeCommandRing(
 
     Box(
         modifier = modifier
-            .width(282.dp)
-            .height(222.dp)
+            .width(282.dp * ringS)
+            .height(222.dp * ringS)
             .pointerInput(selectedIndex, count) {
                 detectDragGestures(
                     onDragStart = {
@@ -1225,8 +1245,8 @@ internal fun GrandiaXtremeCommandRing(
         // Translucent 3D tilted ellipse guide arc + sleek Grandia Xtreme chrome selection bracket
         Canvas(
             modifier = Modifier
-                .width(142.dp)
-                .height(212.dp)
+                .width(142.dp * ringS)
+                .height(212.dp * ringS)
                 .align(Alignment.CenterStart),
         ) {
             val rx = size.width * 0.27f
@@ -1288,9 +1308,9 @@ internal fun GrandiaXtremeCommandRing(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = 114.dp, y = 0.dp)
+                .offset(x = 114.dp * ringS, y = 0.dp)
                 .heightIn(min = 48.dp)
-                .widthIn(min = 148.dp, max = 166.dp)
+                .widthIn(min = (148.dp * ringS).coerceAtLeast(108.dp), max = 166.dp * ringS)
                 .clickable(enabled = selectedEnabled) { onConfirm(selectedOption) }
                 .semantics { contentDescription = selectedLabel },
             contentAlignment = Alignment.CenterStart,
@@ -1312,18 +1332,20 @@ internal fun GrandiaXtremeCommandRing(
                         ),
                         shape = ribbonShape,
                     )
-                    .padding(start = 12.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(start = 10.dp * ringS, end = 12.dp * ringS, top = 6.dp, bottom = 6.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     text = selectedLabel,
                     style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = (16f * ringS).coerceAtLeast(12f).sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = 0.5.sp,
                     ),
                     color = if (selectedEnabled) ParchmentWhite else AshMuted.copy(alpha = 0.6f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -1336,11 +1358,11 @@ internal fun GrandiaXtremeCommandRing(
             val sinT = sin(thetaRad).toFloat() // vertical orbit position
             val isCenter = idx == selectedIndex
 
-            // Ellipse center at (68dp, 111dp) with rx=38dp so front vs back queue is crystal clear
-            val px = (68f + cosT * 38f - 24f).dp
-            val py = (111f + sinT * 82f - 24f).dp
+            // Ellipse center scaled with ringS so front vs back queue fits compact pop-up heights cleanly
+            val px = ((68f + cosT * 38f) * ringS - 24f).dp
+            val py = ((111f + sinT * 82f) * ringS - 24f).dp
             val depth01 = (cosT + 1f) * 0.5f // 0f = furthest back, 1f = front active
-            val optScale = if (isCenter) 1.18f else (0.64f + depth01 * 0.28f)
+            val optScale = (if (isCenter) 1.18f else (0.64f + depth01 * 0.28f)) * ringS.coerceAtLeast(0.76f)
             val optAlpha = if (isCenter) 1f else (0.42f + depth01 * 0.46f).coerceIn(0.38f, 0.90f)
             val optEnabled = opt != BattleCarouselOption.BAG || potions > 0
             val optAccent = if (opt == BattleCarouselOption.CRITICAL && enemyCharging) BloodBright else opt.accent
@@ -1409,6 +1431,8 @@ internal fun EnemyBottomRowPanel(
     isAreaTarget: Boolean,
     onEnemyTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    reservedEndPadding: androidx.compose.ui.unit.Dp = 176.dp,
+    compact: Boolean = false,
 ) {
     val group = battle.enemies
     if (group.isEmpty()) return
@@ -1417,9 +1441,9 @@ internal fun EnemyBottomRowPanel(
 
     Row(
         modifier = modifier
-            .padding(end = 176.dp) // Reserves clean corner space for the circular Grandia Xtreme IP Wheel!
+            .padding(end = reservedEndPadding) // Reserves clean corner space for the scaled circular Grandia Xtreme IP Wheel!
             .testTag("battle_enemies_bottom_row"),
-        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.Start),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp, Alignment.Start),
         verticalAlignment = Alignment.Bottom,
     ) {
         group.forEach { foe ->
@@ -1452,8 +1476,8 @@ internal fun EnemyBottomRowPanel(
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .widthIn(min = 112.dp, max = 186.dp)
-                    .heightIn(min = 50.dp)
+                    .widthIn(min = if (compact) 68.dp else 112.dp, max = 186.dp)
+                    .heightIn(min = 48.dp)
                     .offset(y = liftDp)
                     .alpha(if (!foe.alive) 0.42f else if (selectingTarget && !isTargeted) 0.62f else 0.94f)
                     .clip(plateShape)
@@ -1595,6 +1619,9 @@ internal fun ExpandableBattleSkillPanel(
     isRafahTurn: Boolean = false,
     rafahStats: PlayerStats = stats,
     modifier: Modifier = Modifier,
+    maxPanelWidthDp: androidx.compose.ui.unit.Dp = 418.dp,
+    maxPanelHeightDp: androidx.compose.ui.unit.Dp = 246.dp,
+    compactPanel: Boolean = false,
 ) {
     val activeStats = when {
         isRafahTurn -> rafahStats
@@ -1632,8 +1659,9 @@ internal fun ExpandableBattleSkillPanel(
         border = BorderStroke(1.5.dp, GrandiaGoldMid.copy(alpha = 0.85f)),
         shadowElevation = 14.dp,
         modifier = modifier
-            .widthIn(min = 328.dp, max = 418.dp)
-            .heightIn(max = 246.dp)
+            .fillMaxWidth(if (compactPanel) 0.96f else 0.92f)
+            .widthIn(max = maxPanelWidthDp)
+            .heightIn(max = maxPanelHeightDp)
             .testTag("battle_skill_picker_panel"),
     ) {
         Column(

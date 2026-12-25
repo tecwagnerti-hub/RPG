@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +36,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -590,13 +593,16 @@ private fun MenuLoadingScreen(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -699,7 +705,7 @@ private fun PressToPlayScreen(
                 onClick = onPressStart,
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 28.dp, vertical = 20.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("press_to_play_screen"),
     ) {
         // Centerpiece Title + Press Start prompt over the procedural astrolabe blade crest
@@ -707,9 +713,11 @@ private fun PressToPlayScreen(
             modifier = Modifier
                 .align(Alignment.Center)
                 .widthIn(max = 560.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = "RPG 3D • LOW-POLY",
@@ -723,10 +731,11 @@ private fun PressToPlayScreen(
                 text = "LÂMINA NEGRA",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 5.4.sp,
+                    letterSpacing = 3.6.sp,
                 ),
                 color = ParchmentWhite,
                 textAlign = TextAlign.Center,
+                maxLines = 2,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -735,7 +744,7 @@ private fun PressToPlayScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(64.dp)
+                        .width(52.dp)
                         .height(1.dp)
                         .background(AmberGold.copy(alpha = 0.55f)),
                 )
@@ -747,7 +756,7 @@ private fun PressToPlayScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .width(64.dp)
+                        .width(52.dp)
                         .height(1.dp)
                         .background(AmberGold.copy(alpha = 0.55f)),
                 )
@@ -755,14 +764,14 @@ private fun PressToPlayScreen(
             Text(
                 text = "ECOS DA FLORESTA",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    letterSpacing = 4.2.sp,
+                    letterSpacing = 3.0.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 color = AmberGold,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(34.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Surface(
                 onClick = onPressStart,
@@ -775,9 +784,9 @@ private fun PressToPlayScreen(
                     .testTag("press_to_play_button"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         imageVector = if (showGamepad) Icons.Default.SportsEsports else Icons.Default.PlayArrow,
@@ -789,9 +798,10 @@ private fun PressToPlayScreen(
                         text = if (showGamepad) "PRESSIONE A OU START PARA JOGAR" else "PRESSIONE PARA JOGAR",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.0.sp,
+                            letterSpacing = 1.6.sp,
                         ),
                         color = ParchmentWhite,
+                        maxLines = 1,
                     )
                 }
             }
@@ -861,7 +871,7 @@ private fun MainMenuOverlay(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -873,15 +883,18 @@ private fun MainMenuOverlay(
                     ),
                 ),
             )
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 32.dp, vertical = 20.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        val isCompactW = maxWidth < 520.dp
+        val isShortH = maxHeight < 420.dp
         Column(
             modifier = Modifier
-                .align(Alignment.CenterStart)
+                .align(if (isCompactW) Alignment.Center else Alignment.CenterStart)
+                .padding(horizontal = if (isCompactW) 16.dp else 32.dp, vertical = if (isShortH) 10.dp else 20.dp)
                 .widthIn(max = 368.dp)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(if (isShortH) 8.dp else 12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

@@ -93,6 +93,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -941,11 +942,21 @@ private fun ExploreHudOverlay(
             }
         }
 
+        val isCompactW = maxWidth < 560.dp
+        val isShortH = maxHeight < 420.dp
+        val stickScale = when {
+            maxWidth < 400.dp || maxHeight < 340.dp -> 0.72f
+            isCompactW || isShortH -> 0.84f
+            else -> 1.0f
+        }
+        val hudPadH = if (isCompactW) 10.dp else 16.dp
+        val hudPadV = if (isShortH) 6.dp else 10.dp
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = hudPadH, vertical = hudPadV),
         ) {
         // Top row (clean exploration HUD: NO hero status bar, NO monster count, NO drop percentage)
         Row(
@@ -985,7 +996,13 @@ private fun ExploreHudOverlay(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(start = if (isCompactW) 6.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactW) 5.dp else 8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
                 if (hud.worldZone == WorldZone.BEACH || hud.worldZone == WorldZone.WORLD_MAP || hud.worldZone == WorldZone.HIGHLAND_WORLD_MAP || hud.worldZone == WorldZone.CAVERN || hud.worldZone == WorldZone.VILLAGE || hud.worldZone == WorldZone.MOUNTAIN_CITY || hud.worldZone == WorldZone.INTERIOR || hud.worldZone == WorldZone.TEST_ROOM) {
                     val zoneLabel = when (hud.worldZone) {
                         WorldZone.BEACH -> "Praia do Penhasco"
@@ -1015,12 +1032,15 @@ private fun ExploreHudOverlay(
                         color = IronDark.copy(alpha = 0.80f),
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, zoneAccent.copy(alpha = 0.72f)),
+                        modifier = Modifier.weight(1f, fill = false),
                     ) {
                         Text(
                             text = zoneLabel,
                             style = MaterialTheme.typography.labelMedium,
                             color = zoneAccent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = if (isCompactW) 8.dp else 10.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -1181,11 +1201,11 @@ private fun ExploreHudOverlay(
             ) {
                 VirtualThumbstick(
                     onChange = onStickChange,
-                    outerRadiusDp = (stickSize.dpValue / 2f).dp,
+                    outerRadiusDp = (stickSize.dpValue / 2f).dp * stickScale,
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompactW) 6.dp else 10.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Surface(
@@ -1209,17 +1229,22 @@ private fun ExploreHudOverlay(
                     Button(
                         onClick = onPrimaryAction,
                         shape = RoundedCornerShape(28.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = if (isCompactW) 12.dp else 20.dp,
+                            vertical = 8.dp,
+                        ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = btnColor,
                             contentColor = IronDark,
                         ),
                         modifier = Modifier
-                            .height(50.dp)
+                            .height(48.dp)
+                            .widthIn(max = if (isCompactW) 148.dp else 220.dp)
                             .testTag("explore_strike_button"),
                     ) {
                         Icon(btnIcon, contentDescription = stringResource(R.string.cd_attack), modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(btnLabel, style = MaterialTheme.typography.labelLarge)
+                        Spacer(modifier = Modifier.width(if (isCompactW) 4.dp else 6.dp))
+                        Text(btnLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1460,15 +1485,44 @@ private fun GrandiaBattleOverlay(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        // TOP-LEFT -> TOP: Authentic Grandia Xtreme gold party HP/SP strip
+        val isCompactW = maxWidth < 660.dp
+        val isVeryNarrow = maxWidth < 460.dp
+        val isShortH = maxHeight < 420.dp
+        val padH = if (isVeryNarrow) 6.dp else if (isCompactW) 10.dp else 14.dp
+        val padV = if (isShortH) 6.dp else 10.dp
+        val usableW = (maxWidth - padH * 2).coerceAtLeast(240.dp)
+        val autoReserve = if (isVeryNarrow) 78.dp else 94.dp
+        val partyAvailW = (usableW - autoReserve).coerceAtLeast(150.dp)
+        val ipScale = when {
+            maxWidth < 420.dp || maxHeight < 330.dp -> 0.70f
+            maxWidth < 580.dp || isShortH -> 0.80f
+            else -> 1.0f
+        }
+        val ringScale = when {
+            maxWidth < 420.dp || maxHeight < 340.dp -> 0.72f
+            maxWidth < 580.dp || isShortH -> 0.84f
+            else -> 1.0f
+        }
+        val reservedWheelEnd = (168.dp * ipScale) + 6.dp
+        val bannerTop = if (isCompactW) 56.dp else 66.dp
+        val skillMaxW = (usableW - 4.dp).coerceAtMost(418.dp)
+        val skillMaxH = (maxHeight * if (isShortH) 0.56f else 0.62f).coerceIn(148.dp, 246.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = padH, vertical = padV),
+        ) {
+        // TOP-LEFT -> TOP: Authentic Grandia Xtreme gold party HP/SP strip (auto-fits narrow pop-ups!)
         GrandiaXtremePartyStrip(
             hud = hud,
+            availableWidthDp = partyAvailW,
+            compact = isCompactW,
             modifier = Modifier.align(Alignment.TopStart),
         )
 
@@ -1482,10 +1536,10 @@ private fun GrandiaBattleOverlay(
         // UPPER-CENTER: Compact action / combo / damage pop-ins
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 66.dp),
+                .padding(top = bannerTop, start = 8.dp, end = 8.dp),
         ) {
             AnimatedVisibility(visible = battle.bannerText.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                 val bannerAccent = when {
@@ -1497,18 +1551,19 @@ private fun GrandiaBattleOverlay(
                 }
                 Text(
                     text = battle.bannerText,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = (if (isCompactW) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp,
+                        letterSpacing = 0.6.sp,
                     ),
                     color = bannerAccent,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AnimatedVisibility(visible = battle.cancelFlashText.isNotEmpty(), enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
@@ -1522,9 +1577,9 @@ private fun GrandiaBattleOverlay(
                     }
                     Text(
                         text = battle.cancelFlashText,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        style = (if (isCompactW) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall).copy(
                             fontStyle = FontStyle.Italic,
-                            letterSpacing = 1.4.sp,
+                            letterSpacing = 1.2.sp,
                         ),
                         color = flashColor,
                     )
@@ -1539,7 +1594,7 @@ private fun GrandiaBattleOverlay(
                     }
                     Text(
                         text = battle.lastDamageText,
-                        style = MaterialTheme.typography.displaySmall.copy(fontStyle = FontStyle.Italic),
+                        style = (if (isCompactW) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall).copy(fontStyle = FontStyle.Italic),
                         color = dmgCol,
                     )
                 }
@@ -1557,14 +1612,14 @@ private fun GrandiaBattleOverlay(
             }
         }
 
-        // CENTER-LEFT: Authentic Grandia / Grandia Xtreme 3D vertical-elliptical command icon ring (swipe or D-pad Left/Right rotates back queue forward)
+        // CENTER-LEFT: Authentic Grandia / Grandia Xtreme 3D vertical-elliptical command icon ring
         AnimatedVisibility(
             visible = showCommands && cmdStep == BattleCmdStep.RING,
             enter = scaleIn(spring()) + fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 18.dp, top = 22.dp),
+                .padding(start = if (isCompactW) 4.dp else 18.dp, top = if (isShortH) 12.dp else 22.dp),
         ) {
             GrandiaXtremeCommandRing(
                 selectedIndex = ringIndex,
@@ -1577,17 +1632,18 @@ private fun GrandiaBattleOverlay(
                 onRotateQueue = rotateRingQueue,
                 onChangeIndex = { ringIndex = it },
                 onConfirm = ::pickRingOption,
+                ringScale = ringScale,
             )
         }
 
-        // CENTER-RIGHT: Expandable tabbed Skills window (SP | MP 1 | MP 2 | MP 3) with locked requirements visible
+        // CENTER: Expandable tabbed Skills window (SP | MP 1 | MP 2 | MP 3)
         AnimatedVisibility(
             visible = showCommands && cmdStep == BattleCmdStep.SKILLS,
             enter = scaleIn(spring()) + fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(top = 18.dp),
+                .padding(top = if (isShortH) 8.dp else 18.dp),
         ) {
             ExpandableBattleSkillPanel(
                 stats = hud.stats,
@@ -1605,6 +1661,9 @@ private fun GrandiaBattleOverlay(
                 linaStats = linaStats,
                 isRafahTurn = isRafahTurn,
                 rafahStats = rafahStats,
+                maxPanelWidthDp = skillMaxW,
+                maxPanelHeightDp = skillMaxH,
+                compactPanel = isCompactW,
             )
         }
 
@@ -1616,7 +1675,7 @@ private fun GrandiaBattleOverlay(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
-                .padding(bottom = 66.dp),
+                .padding(bottom = if (isCompactW) 58.dp else 66.dp, end = if (isVeryNarrow) 0.dp else reservedWheelEnd),
         ) {
             TargetSelectionBanner(
                 actionLabel = pendingLabel,
@@ -1651,6 +1710,8 @@ private fun GrandiaBattleOverlay(
                     onSelectTarget(slotId)
                 }
             },
+            reservedEndPadding = reservedWheelEnd,
+            compact = isCompactW,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
@@ -1661,10 +1722,12 @@ private fun GrandiaBattleOverlay(
         // BOTTOM-RIGHT: Iconic circular Grandia Xtreme IP Gauge Wheel (WAIT blue arc -> COM arm -> ACT orange/red arc)
         GrandiaXtremeIpWheel(
             battle = battle,
+            wheelScale = ipScale,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding(),
         )
+        }
     }
 }
 
@@ -2828,7 +2891,9 @@ private fun EndOverlay(
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -2896,65 +2961,78 @@ private fun OpeningStoryOverlay(
             }
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isShortH = maxHeight < 420.dp
+        val isCompactW = maxWidth < 520.dp
+        val barH = if (isShortH) 20.dp else 34.dp
+        val bottomBarH = if (isShortH) 24.dp else 44.dp
         // Subtle cinema bars top & bottom
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(barH)
                 .align(Alignment.TopCenter)
                 .background(ObsidianVoid.copy(alpha = 0.90f)),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(bottomBarH)
                 .align(Alignment.BottomCenter)
                 .background(ObsidianVoid.copy(alpha = 0.90f)),
         )
 
-        if (hud.storyCaptionText.isNotEmpty()) {
-            Surface(
-                color = ObsidianVoid.copy(alpha = 0.65f),
-                shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f)),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Text(
-                    text = hud.storyCaptionText.uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                    ),
-                    color = AmberGlow,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        // Skip button in top-right (minimum 48dp touch target)
-        Surface(
-            onClick = onSkip,
-            color = ObsidianVoid.copy(alpha = 0.72f),
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline.copy(alpha = 0.65f)),
+        // Top row keeps story caption and skip button cleanly separated even in narrow pop-up windows
+        Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .heightIn(min = 48.dp)
-                .testTag("skip_opening_button"),
+                .padding(horizontal = if (isCompactW) 10.dp else 18.dp, vertical = if (isShortH) 6.dp else 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            if (hud.storyCaptionText.isNotEmpty()) {
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f)),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                ) {
+                    Text(
+                        text = hud.storyCaptionText.uppercase(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = if (isCompactW) 1.sp else 2.sp,
+                        ),
+                        color = AmberGlow,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = if (isCompactW) 9.dp else 12.dp, vertical = 6.dp),
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.width(1.dp))
+            }
+
+            // Skip button in top-right (minimum 48dp touch target)
+            Surface(
+                onClick = onSkip,
+                color = ObsidianVoid.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline.copy(alpha = 0.65f)),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("skip_opening_button"),
             ) {
-                Text("Pular", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite)
-                Icon(Icons.Default.SkipNext, contentDescription = "Pular introdução", tint = AmberGlow, modifier = Modifier.size(18.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Pular", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite)
+                    Icon(Icons.Default.SkipNext, contentDescription = "Pular introdução", tint = AmberGlow, modifier = Modifier.size(18.dp))
+                }
             }
         }
 
@@ -2965,17 +3043,17 @@ private fun OpeningStoryOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 28.dp, vertical = 18.dp),
+                    .padding(horizontal = if (isCompactW) 12.dp else 28.dp, vertical = if (isShortH) 10.dp else 18.dp),
             ) {
                 Text(
                     text = hud.storySubtitleText,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = (if (isCompactW || isShortH) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium).copy(
                         fontStyle = FontStyle.Italic,
                         letterSpacing = 0.4.sp,
                     ),
                     color = ParchmentWhite,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = if (isCompactW) 12.dp else 18.dp, vertical = if (isShortH) 7.dp else 10.dp),
                 )
             }
         }
@@ -3002,24 +3080,28 @@ private fun CutsceneOverlay(
             }
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isShortH = maxHeight < 420.dp
+        val isNarrowW = maxWidth < 500.dp
+        val barH = if (isShortH) 18.dp else 34.dp
+        val bottomBarH = if (isShortH) 22.dp else 38.dp
         // Subtle cinematic letterbox bars top & bottom
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(barH)
                 .align(Alignment.TopCenter)
                 .background(ObsidianVoid.copy(alpha = 0.88f)),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp)
+                .height(bottomBarH)
                 .align(Alignment.BottomCenter)
                 .background(ObsidianVoid.copy(alpha = 0.88f)),
         )
 
-        // Whispered lines as the Old Man disappears ("Boa sorte, você vai precisar....." / ".....")
+        // Whispered lines as the Old Man disappears ("Boa sorte, rapaz. Você vai precisar.")
         AnimatedVisibility(
             visible = hud.dialogueText.isNotEmpty(),
             enter = fadeIn(),
@@ -3027,14 +3109,14 @@ private fun CutsceneOverlay(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 28.dp, vertical = 46.dp),
+                .padding(horizontal = if (isNarrowW) 12.dp else 28.dp, vertical = if (isShortH) 16.dp else 40.dp),
         ) {
             if (hud.dialogueSubtle) {
                 Text(
                     text = hud.dialogueText,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = (if (isNarrowW || isShortH) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium).copy(
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 1.1.sp,
+                        letterSpacing = 0.9.sp,
                     ),
                     color = ParchmentWhite.copy(alpha = 0.82f),
                     textAlign = TextAlign.Center,
@@ -3052,12 +3134,13 @@ private fun CutsceneOverlay(
                             if (canDismiss) base.clickable(onClick = onDismissDialogue) else base
                         },
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isNarrowW) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             if (hud.dialogueSpeaker.isNotEmpty()) {
                                 Text(
                                     text = hud.dialogueSpeaker.uppercase(),
@@ -3067,20 +3150,54 @@ private fun CutsceneOverlay(
                             }
                             Text(
                                 text = hud.dialogueText,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = ParchmentWhite,
                             )
+                            if (canDismiss) {
+                                Button(
+                                    onClick = onDismissDialogue,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .height(48.dp)
+                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
+                                        .testTag("dialogue_continue_button"),
+                                ) {
+                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
-                        if (canDismiss) {
-                            Button(
-                                onClick = onDismissDialogue,
-                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
-                                    .testTag("dialogue_continue_button"),
-                            ) {
-                                Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold)
+                    } else {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = if (isShortH) 10.dp else 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (hud.dialogueSpeaker.isNotEmpty()) {
+                                    Text(
+                                        text = hud.dialogueSpeaker.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.0.sp),
+                                        color = AmberGold,
+                                    )
+                                }
+                                Text(
+                                    text = hud.dialogueText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = ParchmentWhite,
+                                )
+                            }
+                            if (canDismiss) {
+                                Button(
+                                    onClick = onDismissDialogue,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
+                                        .testTag("dialogue_continue_button"),
+                                ) {
+                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }

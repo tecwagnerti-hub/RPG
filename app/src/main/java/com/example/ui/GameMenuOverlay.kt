@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +14,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.input.GamepadNavEvent
@@ -199,74 +204,239 @@ fun GameMenuOverlay(
             )
         }
 
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            // Left Vertical JRPG Navigation Rail + Hero Status Crest
-            MenuSideRail(
-                stats = hud.stats,
-                activeTab = activeTab,
-                focusedIndex = if (showGamepadFocus && railFocused) railFocusIndex else -1,
-                onSelectTab = {
-                    activeTab = it
-                    railFocusIndex = it.ordinal
-                },
-                onRestart = onRestart,
-                onResume = onResume,
-                onOpenSaveSlots = onOpenSaveSlots,
-                onOpenOptions = onOpenOptions,
-                modifier = Modifier
-                    .width(184.dp)
-                    .fillMaxHeight(),
-            )
+            val isNarrow = maxWidth < 600.dp
+            val isShort = maxHeight < 420.dp
+            val padH = if (isNarrow) 8.dp else 14.dp
+            val padV = if (isShort) 6.dp else 10.dp
 
-            // Main Spacious Content Stage
-            Surface(
-                color = Color(0xCC111615),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(
-                    width = if (showGamepadFocus && !railFocused) 1.6.dp else 1.dp,
-                    color = if (showGamepadFocus && !railFocused) GamepadFocusCyan.copy(alpha = 0.72f) else AmberGold.copy(alpha = 0.34f),
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                Box(
+            val contentStage: @Composable (Modifier) -> Unit = { stageMod ->
+                Surface(
+                    color = Color(0xCC111615),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        width = if (showGamepadFocus && !railFocused) 1.6.dp else 1.dp,
+                        color = if (showGamepadFocus && !railFocused) GamepadFocusCyan.copy(alpha = 0.72f) else AmberGold.copy(alpha = 0.34f),
+                    ),
+                    modifier = stageMod,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(if (isNarrow || isShort) 10.dp else 14.dp),
+                    ) {
+                        val contentNav = navEnabled && !railFocused
+                        when (activeTab) {
+                            MenuTab.SKILLS -> SkillsStageContent(
+                                stats = hud.stats,
+                                gamepadEvents = gamepadEvents,
+                                contentFocused = showGamepadFocus && !railFocused,
+                                navEnabled = contentNav,
+                                onExitToRail = { railFocused = true },
+                                onUseSkill = onUseSkill,
+                            )
+                            MenuTab.BAG -> BagStageContent(
+                                stats = hud.stats,
+                                gamepadEvents = gamepadEvents,
+                                contentFocused = showGamepadFocus && !railFocused,
+                                navEnabled = contentNav,
+                                onExitToRail = { railFocused = true },
+                                onUseConsumable = onUseConsumable,
+                            )
+                            MenuTab.EQUIP -> EquipStageContent(
+                                stats = hud.stats,
+                                gamepadEvents = gamepadEvents,
+                                contentFocused = showGamepadFocus && !railFocused,
+                                navEnabled = contentNav,
+                                onExitToRail = { railFocused = true },
+                                onEquipGear = onEquipGear,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isNarrow) {
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(14.dp),
+                        .padding(horizontal = padH, vertical = padV),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val contentNav = navEnabled && !railFocused
-                    when (activeTab) {
-                        MenuTab.SKILLS -> SkillsStageContent(
-                            stats = hud.stats,
-                            gamepadEvents = gamepadEvents,
-                            contentFocused = showGamepadFocus && !railFocused,
-                            navEnabled = contentNav,
-                            onExitToRail = { railFocused = true },
-                            onUseSkill = onUseSkill,
-                        )
-                        MenuTab.BAG -> BagStageContent(
-                            stats = hud.stats,
-                            gamepadEvents = gamepadEvents,
-                            contentFocused = showGamepadFocus && !railFocused,
-                            navEnabled = contentNav,
-                            onExitToRail = { railFocused = true },
-                            onUseConsumable = onUseConsumable,
-                        )
-                        MenuTab.EQUIP -> EquipStageContent(
-                            stats = hud.stats,
-                            gamepadEvents = gamepadEvents,
-                            contentFocused = showGamepadFocus && !railFocused,
-                            navEnabled = contentNav,
-                            onExitToRail = { railFocused = true },
-                            onEquipGear = onEquipGear,
-                        )
+                    CompactMenuTopBar(
+                        stats = hud.stats,
+                        activeTab = activeTab,
+                        onSelectTab = {
+                            activeTab = it
+                            railFocusIndex = it.ordinal
+                        },
+                        onOpenSaveSlots = onOpenSaveSlots,
+                        onOpenOptions = onOpenOptions,
+                        onRestart = onRestart,
+                        onResume = onResume,
+                    )
+                    contentStage(Modifier.weight(1f).fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = padH, vertical = padV),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Left Vertical JRPG Navigation Rail + Hero Status Crest
+                    MenuSideRail(
+                        stats = hud.stats,
+                        activeTab = activeTab,
+                        focusedIndex = if (showGamepadFocus && railFocused) railFocusIndex else -1,
+                        onSelectTab = {
+                            activeTab = it
+                            railFocusIndex = it.ordinal
+                        },
+                        onRestart = onRestart,
+                        onResume = onResume,
+                        onOpenSaveSlots = onOpenSaveSlots,
+                        onOpenOptions = onOpenOptions,
+                        modifier = Modifier
+                            .width(184.dp)
+                            .fillMaxHeight(),
+                    )
+                    contentStage(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactMenuTopBar(
+    stats: PlayerStats,
+    activeTab: MenuTab,
+    onSelectTab: (MenuTab) -> Unit,
+    onOpenSaveSlots: () -> Unit,
+    onOpenOptions: () -> Unit,
+    onRestart: () -> Unit,
+    onResume: () -> Unit,
+) {
+    Surface(
+        color = Color(0xD80E1211),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BerserkerCrest(modifier = Modifier.size(28.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "KAEL · Nv.${stats.level}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = AmberGlow,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "PV ${stats.hp}/${stats.maxHp} · MP ${stats.mp}/${stats.maxMp}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ParchmentWhite.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Surface(
+                    onClick = onOpenSaveSlots,
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFF16343A).copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, Color(0xFF52F2FF).copy(alpha = 0.7f)),
+                    modifier = Modifier.size(48.dp).testTag("menu_save_slots_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Save, contentDescription = "Salvar / Slots", tint = Color(0xFF52F2FF), modifier = Modifier.size(18.dp))
+                    }
+                }
+                Surface(
+                    onClick = onOpenOptions,
+                    shape = RoundedCornerShape(8.dp),
+                    color = StoneSurfaceHigh.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(48.dp).testTag("menu_options_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Settings, contentDescription = "Opções", tint = AmberGlow, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Surface(
+                    onClick = onRestart,
+                    shape = RoundedCornerShape(8.dp),
+                    color = BarkSurface.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.5f)),
+                    modifier = Modifier.size(48.dp).testTag("pause_restart_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Reiniciar", tint = AshMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Surface(
+                    onClick = onResume,
+                    shape = RoundedCornerShape(8.dp),
+                    color = AmberGold,
+                    modifier = Modifier.size(48.dp).testTag("pause_resume_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = IronDark, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                MenuTab.entries.forEach { tab ->
+                    val selected = tab == activeTab
+                    Surface(
+                        onClick = { onSelectTab(tab) },
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (selected) AmberGold.copy(alpha = 0.22f) else Color.Transparent,
+                        border = BorderStroke(
+                            width = if (selected) 1.2.dp else 1.dp,
+                            color = if (selected) AmberGold else MistOutline.copy(alpha = 0.28f),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("menu_tab_${tab.name.lowercase()}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = if (selected) AmberGlow else AshMuted,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = tab.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) AmberGlow else ParchmentWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -295,6 +465,7 @@ private fun MenuSideRail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -307,7 +478,7 @@ private fun MenuSideRail(
                     BerserkerCrest(modifier = Modifier.size(40.dp))
                     Column {
                         Text(
-                            text = "KAELEN",
+                            text = "KAEL",
                             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
                             color = AmberGlow,
                         )

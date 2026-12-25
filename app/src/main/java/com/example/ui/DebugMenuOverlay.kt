@@ -79,16 +79,23 @@ fun SecretDebugFab(
     modifier: Modifier = Modifier,
 ) {
     val inBattle = phase == GamePhase.BATTLE_INTRO || phase == GamePhase.BATTLE
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(
-                start = if (inBattle) 0.dp else 96.dp,
-                end = if (inBattle) 172.dp else 0.dp,
-                top = 8.dp,
-            ),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        val compact = maxWidth < 560.dp
+        val startPad = when {
+            inBattle -> 0.dp
+            compact -> 8.dp
+            else -> 96.dp
+        }
+        val endPad = when {
+            !inBattle -> 0.dp
+            compact -> 8.dp
+            else -> 172.dp
+        }
+        val topPad = if (compact) 58.dp else 8.dp
         Surface(
             onClick = onClick,
             color = IronDark.copy(alpha = 0.88f),
@@ -96,6 +103,7 @@ fun SecretDebugFab(
             border = BorderStroke(1.5.dp, DebugCyan.copy(alpha = 0.85f)),
             modifier = Modifier
                 .align(if (inBattle) Alignment.TopEnd else Alignment.TopStart)
+                .padding(start = startPad, end = endPad, top = topPad)
                 .heightIn(min = 48.dp)
                 .testTag("secret_debug_button")
                 .semantics { contentDescription = "Abrir menu de debug" },

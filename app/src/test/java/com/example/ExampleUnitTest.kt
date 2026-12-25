@@ -876,12 +876,14 @@ class ExampleUnitTest {
     @Test
     fun combatHitStunDryadActSpeedAndLinaBackflipWorkProperly() {
         val hitRules = com.example.game.world.CombatHitRules
-        // 1. Dryad ACT speeds match fast 3-star casting/physical pace (never instant >= 25f!)
+        // 1. Dryad ACT speeds are slowed & clearly readable (never instant!)
         val dryadSkill = RpgCatalog.skillById("mp1_earth")!!
-        val dryadMagicSpeed = hitRules.enemyActSpeedFor(isBossPart = true, isSkill = true, skill = dryadSkill, baseIpSpeed = 11.2f)
-        val dryadPhysSpeed = hitRules.enemyActSpeedFor(isBossPart = true, isSkill = false, skill = null, baseIpSpeed = 11.2f)
-        assertTrue("Dryad 3-star skill ACT speed must be readable & fast (10..14.5): got $dryadMagicSpeed", dryadMagicSpeed in 10.0f..14.5f)
-        assertTrue("Dryad physical ACT speed must not be instant (12.2..15.0): got $dryadPhysSpeed", dryadPhysSpeed in 12.2f..15.0f)
+        val dryadMagicSpeed = hitRules.enemyActSpeedFor(isBossPart = true, isSkill = true, skill = dryadSkill, baseIpSpeed = 7.4f)
+        val dryadPhysSpeed = hitRules.enemyActSpeedFor(isBossPart = true, isSkill = false, skill = null, baseIpSpeed = 7.4f)
+        assertTrue("Dryad skill ACT speed must be readable (5.6..8.2): got $dryadMagicSpeed", dryadMagicSpeed in 5.6f..8.2f)
+        assertTrue("Dryad physical ACT speed must be readable (6.2..8.6): got $dryadPhysSpeed", dryadPhysSpeed in 6.2f..8.6f)
+        assertTrue("Dryad IP speed must be slowed for tactical timing", BattleFormationGenerator.baseIpSpeedFor(MonsterArchetype.DRYAD_CORE) <= 8.0f)
+        assertTrue("Boss and monster damage multipliers must remain threatening", BattleFormationGenerator.battleDamageScale(3) >= 0.72f && BattleFormationGenerator.MONSTER_THREAT_MULT >= 1.3f && BattleFormationGenerator.BOSS_DAMAGE_MULT >= 1.2f)
 
         // All 3 Dryad parts have elemental skill pools for magic/physical variety
         for (part in listOf(MonsterArchetype.DRYAD_CORE, MonsterArchetype.DRYAD_LEFT_ARM, MonsterArchetype.DRYAD_RIGHT_ARM)) {

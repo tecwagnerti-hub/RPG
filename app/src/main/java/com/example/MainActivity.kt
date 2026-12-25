@@ -106,32 +106,42 @@ class MainActivity : ComponentActivity(), InputManager.InputDeviceListener {
                     var isUsingFixedSize = false
                     var lastFixedW = 0
                     var lastFixedH = 0
+                    var currentScale = 1.0f
+                    fun applyRenderScale(scale: Float, vw: Int, vh: Int) {
+                        if (vw <= 0 || vh <= 0) return
+                        if (scale >= 0.99f) {
+                            if (isUsingFixedSize) {
+                                holder.setSizeFromLayout()
+                                isUsingFixedSize = false
+                                lastFixedW = 0
+                                lastFixedH = 0
+                            }
+                        } else {
+                            val targetW = ((vw * scale).toInt().coerceAtLeast(320) and 1.inv()).coerceAtLeast(320)
+                            val targetH = ((vh * scale).toInt().coerceAtLeast(180) and 1.inv()).coerceAtLeast(180)
+                            if (!isUsingFixedSize || targetW != lastFixedW || targetH != lastFixedH) {
+                                holder.setFixedSize(targetW, targetH)
+                                isUsingFixedSize = true
+                                lastFixedW = targetW
+                                lastFixedH = targetH
+                            }
+                        }
+                    }
+                    addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                        val newW = right - left
+                        val newH = bottom - top
+                        val oldW = oldRight - oldLeft
+                        val oldH = oldBottom - oldTop
+                        if ((newW != oldW || newH != oldH) && newW > 0 && newH > 0) {
+                            post { applyRenderScale(currentScale, newW, newH) }
+                        }
+                    }
                     viewModel.renderer.attachLoadingProgressCallback { progress, ready ->
                         viewModel.onRendererLoadingProgress(progress, ready)
                     }
                     viewModel.renderer.attachRenderScaleCallback { scale ->
-                        post {
-                            val vw = width
-                            val vh = height
-                            if (vw <= 0 || vh <= 0) return@post
-                            if (scale >= 0.99f) {
-                                if (isUsingFixedSize) {
-                                    holder.setSizeFromLayout()
-                                    isUsingFixedSize = false
-                                    lastFixedW = 0
-                                    lastFixedH = 0
-                                }
-                            } else {
-                                val targetW = ((vw * scale).toInt().coerceAtLeast(320) and 1.inv()).coerceAtLeast(320)
-                                val targetH = ((vh * scale).toInt().coerceAtLeast(180) and 1.inv()).coerceAtLeast(180)
-                                if (!isUsingFixedSize || targetW != lastFixedW || targetH != lastFixedH) {
-                                    holder.setFixedSize(targetW, targetH)
-                                    isUsingFixedSize = true
-                                    lastFixedW = targetW
-                                    lastFixedH = targetH
-                                }
-                            }
-                        }
+                        currentScale = scale
+                        post { applyRenderScale(scale, width, height) }
                     }
                 }
             },

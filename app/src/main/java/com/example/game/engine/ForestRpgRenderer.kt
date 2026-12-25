@@ -400,7 +400,7 @@ class ForestRpgRenderer(
     private var battleTimer = 0f
     private var battleTurnCount = 1
     private var heroIp = 40f
-    private var heroIpSpeed = 14.8f
+    private var heroIpSpeed = 9.8f
     private var heroAtkBuffTurns = 0
     private var heroDefBuffTurns = 0
     private var heroSpdBuffTurns = 0
@@ -692,7 +692,7 @@ class ForestRpgRenderer(
     private var linaWalkPhase = 0f
     private var linaMoveSpeedNorm = 0f
     private var linaIp = 28f
-    private var linaIpSpeed = 12.6f
+    private var linaIpSpeed = 8.4f
     private var linaInBattle = false
     private var linaActionTimer = 0f
     private var linaSlashAnimT = 0f
@@ -907,7 +907,7 @@ class ForestRpgRenderer(
     private var rafahMoveSpeedNorm = 0f
     private var rafahRunStyle = 0 // 0 = dragging axe low leaning back, 1 = axe strapped on back running on all fours
     private var rafahIp = 34f
-    private var rafahIpSpeed = 15.6f
+    private var rafahIpSpeed = 10.4f
     private var rafahActionTimer = 0f
     private var rafahSlashAnimT = 0f
     private var rafahHitFlash = 0f
@@ -1226,10 +1226,20 @@ class ForestRpgRenderer(
         lastFrameNanos = System.nanoTime()
     }
 
+    private fun adaptiveVerticalFov(baseVerticalFovDeg: Float, aspect: Float): Float {
+        val safeAspect = aspect.coerceAtLeast(0.45f)
+        if (safeAspect >= 1.45f) return baseVerticalFovDeg
+        // Keep horizontal field of view comfortable when resized into square or portrait pop-up windows
+        val targetHalfHorizRad = Math.toRadians((baseVerticalFovDeg * 0.78f).toDouble())
+        val vFovRad = 2.0 * kotlin.math.atan(kotlin.math.tan(targetHalfHorizRad) / safeAspect)
+        return Math.toDegrees(vFovRad).toFloat().coerceIn(baseVerticalFovDeg, 82f)
+    }
+
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
         surfaceAspect = if (height > 0) width.toFloat() / height.toFloat() else 1.777f
-        Matrix.perspectiveM(projMatrix, 0, 52f, surfaceAspect, 0.25f, activeSettings.farDrawDistance)
+        val fov = adaptiveVerticalFov(52f, surfaceAspect)
+        Matrix.perspectiveM(projMatrix, 0, fov, surfaceAspect, 0.25f, activeSettings.farDrawDistance)
     }
 
     private fun resetWorld(newSeed: Boolean, startInTitle: Boolean) {
@@ -1504,7 +1514,8 @@ class ForestRpgRenderer(
                 }
                 is GlCommand.ApplySettings -> {
                     activeSettings = cmd.settings
-                    Matrix.perspectiveM(projMatrix, 0, 52f, surfaceAspect, 0.25f, activeSettings.farDrawDistance)
+                    val fov = adaptiveVerticalFov(52f, surfaceAspect)
+                    Matrix.perspectiveM(projMatrix, 0, fov, surfaceAspect, 0.25f, activeSettings.farDrawDistance)
                     emitHudSnapshot()
                 }
                 is GlCommand.ContinueSavedGame -> {
@@ -4966,7 +4977,7 @@ class ForestRpgRenderer(
         heroYaw = PI.toFloat()
         heroPrevYaw = heroYaw
         heroIp = 42f
-        heroIpSpeed = 14.8f
+        heroIpSpeed = 9.8f
 
         val formation = BattleFormationGenerator.buildDryadBossFormation()
         val partPositions = listOf(
@@ -5349,7 +5360,7 @@ class ForestRpgRenderer(
         heroPrevYaw = heroYaw
         skirmishAngle = 0f
         skirmishDir = if (battleTurnCount % 2 == 0) 1f else -1f
-        heroIpSpeed = 14.8f
+        heroIpSpeed = 9.8f
 
         battleEnemies.clear()
         val monLv = if (isTestRoomBattle) 99 else effectiveMonsterLevel(
@@ -5551,7 +5562,7 @@ class ForestRpgRenderer(
         heroQueuedSkill = null
         heroActiveMove = HeroAnimMove.COMBAT_STANCE
         heroIp = 62f
-        heroIpSpeed = 14.8f
+        heroIpSpeed = 9.8f
         heroHomePos = Vec3(-1.45f, 0f, 3.85f)
         linaHomePos = Vec3(1.55f, 0f, 3.55f)
         heroPos = heroHomePos
@@ -5634,8 +5645,8 @@ class ForestRpgRenderer(
         linaMaxHp = (stats.maxHp * 0.82f).toInt().coerceAtLeast(110)
         linaMaxSp = (stats.maxFury * 1.38f).toInt().coerceAtLeast(140)
         linaMaxMp = (stats.maxMp * 1.55f).toInt().coerceAtLeast(95)
-        val baseHeroSpd = if (heroIpSpeed > 1f) heroIpSpeed else 15.2f
-        linaIpSpeed = (baseHeroSpd * 0.84f).coerceIn(10.8f, 14.2f)
+        val baseHeroSpd = if (heroIpSpeed > 1f) heroIpSpeed else 9.8f
+        linaIpSpeed = (baseHeroSpd * 0.85f).coerceIn(7.2f, 9.8f)
         if (resetResources) {
             linaHp = linaMaxHp
             linaSp = linaMaxSp
@@ -8515,10 +8526,12 @@ class ForestRpgRenderer(
                         val atkBuffMult = if (slot.atkBuffTurns > 0) 1.35f else 1.0f
                         slot.firstAmbushBonus = false
                         val enemyLvAtkMult = BattleFormationGenerator.monsterAtkMultiplier(effectiveMonsterLevel())
-                        val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * ambushMult * atkBuffMult * dmgScale
+                        val bossDmgMult = if (slot.isBossPart) BattleFormationGenerator.BOSS_DAMAGE_MULT else 1.0f
+                        val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * BattleFormationGenerator.MONSTER_THREAT_MULT * bossDmgMult * ambushMult * atkBuffMult * dmgScale
                         if (defendingRafah) {
                             val rGuardMult = if (rafahDefBuffTurns > 0) 0.45f else 1.0f
-                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - (18 + rafahLevel * 2) * 0.40f) * rGuardMult).toInt().coerceAtLeast(3)
+                            val minDmg = if (rGuardMult < 0.7f) 5 else 8
+                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - (18 + rafahLevel * 2) * 0.28f) * rGuardMult).toInt().coerceAtLeast(minDmg)
                             rafahHp = (rafahHp - dmg).coerceAtLeast(0)
                             rafahHitFlash = 1.0f
                             rafahHurtMaxTimer = 0.42f
@@ -8539,8 +8552,9 @@ class ForestRpgRenderer(
                             emitHudSnapshot()
                         } else if (defendingLina) {
                             val lGuardMult = if (linaDefBuffTurns > 0) 0.45f else 1.0f
-                            val lDefMit = (10 + linaLevel * 1.8f) * 0.40f
-                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - lDefMit) * lGuardMult).toInt().coerceAtLeast(3)
+                            val lDefMit = (10 + linaLevel * 1.8f) * 0.28f
+                            val minDmg = if (lGuardMult < 0.7f) 5 else 8
+                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - lDefMit) * lGuardMult).toInt().coerceAtLeast(minDmg)
                             linaHp = (linaHp - dmg).coerceAtLeast(0)
                             linaHitFlash = 1.0f
                             linaHurtMaxTimer = 0.44f
@@ -8561,8 +8575,9 @@ class ForestRpgRenderer(
                             emitHudSnapshot()
                         } else {
                             val guardMult = (if (stats.isGuarding) 0.40f else 1.0f) * (if (heroDefBuffTurns > 0) 0.65f else 1.0f)
-                            val defMitigation = stats.def * 0.42f
-                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(3)
+                            val defMitigation = stats.def * 0.28f
+                            val minDmg = if (guardMult < 0.7f) 5 else 8
+                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(minDmg)
                             stats = stats.copy(hp = (stats.hp - dmg).coerceAtLeast(0), isGuarding = false)
                             heroHitFlash = 1.0f
                             heroHurtMaxTimer = 0.42f
@@ -10053,14 +10068,16 @@ class ForestRpgRenderer(
                             slot.firstAmbushBonus = false
                             val guardMult = (if (stats.isGuarding) 0.48f else 1.0f) * (if (heroDefBuffTurns > 0) 0.65f else 1.0f)
                             val spellPower = if (slot.isBossPart) {
-                                (castSkill.powerMult.coerceAtMost(3.2f) * 0.52f).coerceIn(0.95f, 1.45f)
+                                (castSkill.powerMult.coerceAtMost(3.2f) * 0.68f).coerceIn(1.18f, 1.85f)
                             } else {
-                                (castSkill.powerMult.coerceAtMost(2.8f) * 0.46f).coerceIn(0.78f, 1.18f)
+                                (castSkill.powerMult.coerceAtMost(2.8f) * 0.60f).coerceIn(1.00f, 1.50f)
                             }
+                            val bossDmgMult = if (slot.isBossPart) BattleFormationGenerator.BOSS_DAMAGE_MULT else 1.0f
                             val enemyLvAtkMult = BattleFormationGenerator.monsterAtkMultiplier(effectiveMonsterLevel())
-                            val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * spellPower * ambushMult * atkBuffMult * dmgScale
-                            val defMitigation = stats.def * 0.42f
-                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(4)
+                            val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * BattleFormationGenerator.MONSTER_THREAT_MULT * bossDmgMult * spellPower * ambushMult * atkBuffMult * dmgScale
+                            val defMitigation = stats.def * 0.28f
+                            val minDmg = if (guardMult < 0.7f) 6 else 10
+                            val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(minDmg)
                             // Defer monster MP/SP damage until the entire attack animation completes!
                             deferredMonsterDamageToHero += dmg
                             deferredMonsterHitColor = col
@@ -10093,10 +10110,12 @@ class ForestRpgRenderer(
                         val atkBuffMult = if (slot.atkBuffTurns > 0) 1.35f else 1.0f
                         slot.firstAmbushBonus = false
                         val guardMult = (if (stats.isGuarding) 0.40f else 1.0f) * (if (heroDefBuffTurns > 0) 0.65f else 1.0f)
+                        val bossDmgMult = if (slot.isBossPart) BattleFormationGenerator.BOSS_DAMAGE_MULT else 1.0f
                         val enemyLvAtkMult = BattleFormationGenerator.monsterAtkMultiplier(effectiveMonsterLevel())
-                        val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * ambushMult * atkBuffMult * dmgScale
-                        val defMitigation = stats.def * 0.42f
-                        val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(4)
+                        val rawAtk = enemy.archetype.baseAtk * enemyLvAtkMult * BattleFormationGenerator.MONSTER_THREAT_MULT * bossDmgMult * ambushMult * atkBuffMult * dmgScale
+                        val defMitigation = stats.def * 0.28f
+                        val minDmg = if (guardMult < 0.7f) 5 else 8
+                        val dmg = if (isTestRoomBattle) Random.nextInt(5, 15) else ((rawAtk - defMitigation) * guardMult).toInt().coerceAtLeast(minDmg)
                         stats = stats.copy(hp = (stats.hp - dmg).coerceAtLeast(0), isGuarding = false)
                         heroHitFlash = 1.0f
                         heroHurtMaxTimer = 0.44f
@@ -11031,7 +11050,8 @@ class ForestRpgRenderer(
 
         Matrix.setLookAtM(viewMatrix, 0, camPos.x + sx, camPos.y + sy, camPos.z, camLook.x, camLook.y, camLook.z, 0f, 1f, 0f)
         if (inBeachEnv && cutsceneMode == CutsceneMode.BEACH_FLASHBACK && activeSettings.farDrawDistance < 115f) {
-            Matrix.perspectiveM(tempMat, 0, 56f, surfaceAspect, 0.25f, 115f)
+            val flashbackFov = adaptiveVerticalFov(56f, surfaceAspect)
+            Matrix.perspectiveM(tempMat, 0, flashbackFov, surfaceAspect, 0.25f, 115f)
             Matrix.multiplyMM(vpMatrix, 0, tempMat, 0, viewMatrix, 0)
         } else {
             Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)

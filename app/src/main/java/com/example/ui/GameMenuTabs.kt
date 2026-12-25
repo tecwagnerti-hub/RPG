@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -175,7 +176,7 @@ fun SkillsStageContent(
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Capsule page selector: SP • Arma | MP 1 | MP 2 | MP 3
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SkillPage.entries.forEach { p ->
                 val selected = p == page
                 val accent = if (p == SkillPage.SP) AmberGold else ManaSlateBlue
@@ -194,58 +195,75 @@ fun SkillsStageContent(
                     border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) accent else MistOutline.copy(alpha = 0.45f)),
                     modifier = Modifier.weight(1f).height(48.dp).testTag("skill_page_${p.name.lowercase()}"),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                         Text(
                             text = p.label,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (selected) accent else ParchmentWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
         }
 
-        // Main Split: Skill Grid (left) + Inspector & Elemental Compass (right)
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(
-                modifier = Modifier
-                    .weight(1.22f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val rows = displayedSkills.chunked(2)
-                rows.forEach { rowSkills ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rowSkills.forEach { skill ->
-                            val unlocked = RpgCatalog.isSkillUnlocked(skill, stats)
-                            val isSelected = skill.id == selectedSkill.id
-                            SkillTileCard(
-                                skill = skill,
-                                stats = stats,
-                                unlocked = unlocked,
-                                selected = isSelected,
-                                onClick = { selectedSkillId = skill.id },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .gamepadFocusHighlight(contentFocused && isSelected, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f),
-                            )
-                        }
-                        if (rowSkills.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
+        // Main Split: Skill Grid + Inspector & Elemental Compass (stacked on narrow pop-ups)
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val narrowSkills = maxWidth < 460.dp
+            val gridCols = if (narrowSkills) 1 else 2
+            val skillsGrid: @Composable (Modifier) -> Unit = { gridMod ->
+                Column(
+                    modifier = gridMod.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val rows = displayedSkills.chunked(gridCols)
+                    rows.forEach { rowSkills ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowSkills.forEach { skill ->
+                                val unlocked = RpgCatalog.isSkillUnlocked(skill, stats)
+                                val isSelected = skill.id == selectedSkill.id
+                                SkillTileCard(
+                                    skill = skill,
+                                    stats = stats,
+                                    unlocked = unlocked,
+                                    selected = isSelected,
+                                    onClick = { selectedSkillId = skill.id },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .gamepadFocusHighlight(contentFocused && isSelected, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f),
+                                )
+                            }
+                            if (!narrowSkills && rowSkills.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
             }
-
-            // Right Inspector Panel
-            SkillInspectorPanel(
-                skill = selectedSkill,
-                stats = stats,
-                showElementCompass = (page != SkillPage.SP),
-                onUseSkill = onUseSkill,
-                modifier = Modifier.weight(0.95f).fillMaxHeight(),
-            )
+            if (narrowSkills) {
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    skillsGrid(Modifier.weight(1f).fillMaxWidth())
+                    SkillInspectorPanel(
+                        skill = selectedSkill,
+                        stats = stats,
+                        showElementCompass = (page != SkillPage.SP),
+                        onUseSkill = onUseSkill,
+                        modifier = Modifier.weight(0.95f).fillMaxWidth(),
+                    )
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    skillsGrid(Modifier.weight(1.22f).fillMaxHeight())
+                    SkillInspectorPanel(
+                        skill = selectedSkill,
+                        stats = stats,
+                        showElementCompass = (page != SkillPage.SP),
+                        onUseSkill = onUseSkill,
+                        modifier = Modifier.weight(0.95f).fillMaxHeight(),
+                    )
+                }
+            }
         }
     }
 }
@@ -743,17 +761,16 @@ fun BagStageContent(
             }
         }
 
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        val narrowBag = maxWidth < 460.dp
+        val bagGrid: @Composable (Modifier) -> Unit = { gridMod ->
             // Left Slot Grid
             Column(
-                modifier = Modifier
-                    .weight(1.15f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                modifier = gridMod.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (items.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 42.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Diamond, contentDescription = null, tint = AshMuted, modifier = Modifier.size(34.dp))
                             Text("Nenhum drop obtido ainda.", style = MaterialTheme.typography.titleSmall, color = AshMuted)
@@ -761,7 +778,7 @@ fun BagStageContent(
                         }
                     }
                 } else {
-                    items.chunked(2).forEach { rowItems ->
+                    items.chunked(if (narrowBag) 1 else 2).forEach { rowItems ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             rowItems.forEach { entry ->
                                 val selected = entry.id == activeItem?.id
@@ -772,19 +789,19 @@ fun BagStageContent(
                                     border = BorderStroke(if (selected) 1.6.dp else 1.dp, if (selected) entry.accent else MistOutline.copy(alpha = 0.45f)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(86.dp)
+                                        .height(if (narrowBag) 68.dp else 86.dp)
                                         .gamepadFocusHighlight(contentFocused && selected, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f),
                                 ) {
                                     Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.align(Alignment.CenterStart)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.align(Alignment.CenterStart).padding(end = 28.dp)) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(42.dp)
+                                                    .size(if (narrowBag) 36.dp else 42.dp)
                                                     .clip(CircleShape)
                                                     .background(entry.accent.copy(alpha = 0.18f)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Icon(entry.icon, contentDescription = null, tint = entry.accent, modifier = Modifier.size(22.dp))
+                                                Icon(entry.icon, contentDescription = null, tint = entry.accent, modifier = Modifier.size(if (narrowBag) 19.dp else 22.dp))
                                             }
                                             Column {
                                                 Text(entry.name, style = MaterialTheme.typography.titleSmall, color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -792,6 +809,7 @@ fun BagStageContent(
                                                     text = if (entry.isKeyItem) "Item Chave" else if (page == BagPage.CONSUMABLES) "Consumível" else "Material",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = entry.accent.copy(alpha = 0.85f),
+                                                    maxLines = 1,
                                                 )
                                             }
                                         }
@@ -804,26 +822,27 @@ fun BagStageContent(
                                     }
                                 }
                             }
-                            if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
+                            if (!narrowBag && rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
-
-            // Right Showcase Detail Card
+        }
+        val bagDetail: @Composable (Modifier) -> Unit = { detailMod ->
+            // Showcase Detail Card
             Surface(
                 color = BarkSurface.copy(alpha = 0.72f),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, (activeItem?.accent ?: MistOutline).copy(alpha = 0.5f)),
-                modifier = Modifier.weight(0.9f).fillMaxHeight(),
+                modifier = detailMod,
             ) {
                 if (activeItem == null) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(16.dp)) {
                         Text("Selecione um item", style = MaterialTheme.typography.bodySmall, color = AshMuted)
                     }
                 } else {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (narrowBag) 12.dp else 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -855,6 +874,18 @@ fun BagStageContent(
                     }
                 }
             }
+        }
+        if (narrowBag) {
+            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                bagGrid(Modifier.weight(1f).fillMaxWidth())
+                bagDetail(Modifier.weight(0.9f).fillMaxWidth())
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                bagGrid(Modifier.weight(1.15f).fillMaxHeight())
+                bagDetail(Modifier.weight(0.9f).fillMaxHeight())
+            }
+        }
         }
     }
 }
@@ -950,101 +981,165 @@ fun EquipStageContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Upper creative Paper-Doll Layout: [Armadura / Arma] — [Hero Silhouette] — [Colar / Pulseira]
-        Row(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                EquipSlotNode(EquipSlot.ARMOR, stats, selectedSlot == EquipSlot.ARMOR, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.ARMOR) {
-                    selectedSlot = EquipSlot.ARMOR; previewItem = null
-                }
-                EquipSlotNode(EquipSlot.WEAPON, stats, selectedSlot == EquipSlot.WEAPON, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.WEAPON) {
-                    selectedSlot = EquipSlot.WEAPON; previewItem = null
-                }
-            }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompactEquip = maxWidth < 500.dp
+        val dAtk = (activePreview?.bonusAtk ?: currentEquipped?.bonusAtk ?: 0) - (currentEquipped?.bonusAtk ?: 0)
+        val dDef = (activePreview?.bonusDef ?: currentEquipped?.bonusDef ?: 0) - (currentEquipped?.bonusDef ?: 0)
 
-            // Central Stylized Berserker Silhouette & Live Stat Deltas
-            Box(
-                modifier = Modifier
-                    .width(178.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(IronDark.copy(alpha = 0.62f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                HeroPaperDollCanvas(selectedSlot = selectedSlot, modifier = Modifier.fillMaxSize().padding(10.dp))
-                Column(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isCompactEquip) {
+                // Compact 2x2 slot grid + stat delta strip for narrow pop-up windows
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        EquipSlotNode(EquipSlot.ARMOR, stats, selectedSlot == EquipSlot.ARMOR, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.ARMOR) {
+                            selectedSlot = EquipSlot.ARMOR; previewItem = null
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        EquipSlotNode(EquipSlot.NECKLACE, stats, selectedSlot == EquipSlot.NECKLACE, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.NECKLACE) {
+                            selectedSlot = EquipSlot.NECKLACE; previewItem = null
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        EquipSlotNode(EquipSlot.WEAPON, stats, selectedSlot == EquipSlot.WEAPON, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.WEAPON) {
+                            selectedSlot = EquipSlot.WEAPON; previewItem = null
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        EquipSlotNode(EquipSlot.BRACELET, stats, selectedSlot == EquipSlot.BRACELET, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.BRACELET) {
+                            selectedSlot = EquipSlot.BRACELET; previewItem = null
+                        }
+                    }
+                }
+                Surface(
+                    color = IronDark.copy(alpha = 0.62f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val dAtk = (activePreview?.bonusAtk ?: currentEquipped?.bonusAtk ?: 0) - (currentEquipped?.bonusAtk ?: 0)
-                    val dDef = (activePreview?.bonusDef ?: currentEquipped?.bonusDef ?: 0) - (currentEquipped?.bonusDef ?: 0)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
                         StatDeltaLabel("ATQ", stats.atk, dAtk)
                         StatDeltaLabel("DEF", stats.def, dDef)
                     }
                 }
+            } else {
+                // Upper creative Paper-Doll Layout: [Armadura / Arma] — [Hero Silhouette] — [Colar / Pulseira]
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(166.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        EquipSlotNode(EquipSlot.ARMOR, stats, selectedSlot == EquipSlot.ARMOR, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.ARMOR) {
+                            selectedSlot = EquipSlot.ARMOR; previewItem = null
+                        }
+                        EquipSlotNode(EquipSlot.WEAPON, stats, selectedSlot == EquipSlot.WEAPON, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.WEAPON) {
+                            selectedSlot = EquipSlot.WEAPON; previewItem = null
+                        }
+                    }
+
+                    // Central Stylized Berserker Silhouette & Live Stat Deltas
+                    Box(
+                        modifier = Modifier
+                            .width(154.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(IronDark.copy(alpha = 0.62f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HeroPaperDollCanvas(selectedSlot = selectedSlot, modifier = Modifier.fillMaxSize().padding(10.dp))
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                StatDeltaLabel("ATQ", stats.atk, dAtk)
+                                StatDeltaLabel("DEF", stats.def, dDef)
+                            }
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        EquipSlotNode(EquipSlot.NECKLACE, stats, selectedSlot == EquipSlot.NECKLACE, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.NECKLACE) {
+                            selectedSlot = EquipSlot.NECKLACE; previewItem = null
+                        }
+                        EquipSlotNode(EquipSlot.BRACELET, stats, selectedSlot == EquipSlot.BRACELET, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.BRACELET) {
+                            selectedSlot = EquipSlot.BRACELET; previewItem = null
+                        }
+                    }
+                }
             }
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                EquipSlotNode(EquipSlot.NECKLACE, stats, selectedSlot == EquipSlot.NECKLACE, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.NECKLACE) {
-                    selectedSlot = EquipSlot.NECKLACE; previewItem = null
-                }
-                EquipSlotNode(EquipSlot.BRACELET, stats, selectedSlot == EquipSlot.BRACELET, contentFocused && !focusInDrawer && selectedSlot == EquipSlot.BRACELET) {
-                    selectedSlot = EquipSlot.BRACELET; previewItem = null
-                }
-            }
-        }
-
-        // Bottom Equipment Drawer for selected slot
-        Surface(
-            color = IronDark.copy(alpha = 0.66f),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            // Bottom Equipment Drawer for selected slot
+            Surface(
+                color = IronDark.copy(alpha = 0.66f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                options.forEachIndexed { idx, item ->
+                val drawerItemContent: @Composable (Int, com.example.game.world.EquipItem, Modifier) -> Unit = { idx, item, itemMod ->
                     val isEquipped = item.id == currentEquipped?.id
                     val itemFocused = contentFocused && focusInDrawer && drawerFocusIdx == idx
                     Surface(
                         color = if (isEquipped) StealthEmerald.copy(alpha = 0.14f) else BarkSurface.copy(alpha = 0.88f),
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(if (itemFocused) 2.dp else 1.dp, if (itemFocused) GamepadFocusCyan else if (isEquipped) StealthEmerald else AmberGold.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .weight(1f)
+                        modifier = itemMod
                             .gamepadFocusHighlight(itemFocused, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f)
                             .clickable { previewItem = item },
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.titleSmall, color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(formatEquipBonuses(item), style = MaterialTheme.typography.labelSmall, color = StealthEmerald, maxLines = 1)
+                                Text(formatEquipBonuses(item), style = MaterialTheme.typography.labelSmall, color = StealthEmerald, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (isEquipped) {
                                 OutlinedButton(
                                     onClick = { onEquipGear(selectedSlot, null); previewItem = null },
                                     border = BorderStroke(1.dp, MistOutline),
                                     modifier = Modifier.height(48.dp).testTag("unequip_${item.id}"),
-                                ) { Text("Remover") }
+                                ) { Text("Remover", maxLines = 1) }
                             } else {
                                 Button(
                                     onClick = { onEquipGear(selectedSlot, item.id); previewItem = null },
                                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
                                     modifier = Modifier.height(48.dp).testTag("equip_${item.id}"),
-                                ) { Text("Equipar", fontWeight = FontWeight.Bold) }
+                                ) { Text("Equipar", fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
+                        }
+                    }
+                }
+
+                if (isCompactEquip) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        options.forEachIndexed { idx, item ->
+                            drawerItemContent(idx, item, Modifier.fillMaxWidth())
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        options.forEachIndexed { idx, item ->
+                            drawerItemContent(idx, item, Modifier.weight(1f))
                         }
                     }
                 }
