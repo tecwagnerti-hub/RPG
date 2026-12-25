@@ -85,6 +85,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -192,7 +193,18 @@ fun GameScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
+        val metrics = remember(maxWidth, maxHeight) {
+            GameUiMetrics.fromConstraints(maxWidth, maxHeight)
+        }
+        val scaledTypography = rememberScaledTypography(metrics)
+        CompositionLocalProvider(LocalGameUiMetrics provides metrics) {
+            MaterialTheme(
+                colorScheme = MaterialTheme.colorScheme,
+                shapes = MaterialTheme.shapes,
+                typography = scaledTypography,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
         val blurRadius = (hud.battleBlurFactor.coerceIn(0f, 1f) * 16f).dp
         Box(
             modifier = Modifier
@@ -392,17 +404,21 @@ fun GameScreen(
         if (settings.showFps && hud.phase != GamePhase.TITLE) {
             Surface(
                 color = ObsidianVoid.copy(alpha = 0.68f),
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(metrics.corner(6.dp)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(top = 6.dp),
+                    .padding(top = metrics.s(6.dp, min = 2.dp)),
             ) {
                 Text(
                     text = "${hud.fpsEstimate} FPS • ${(settings.renderScale * 100).roundToInt()}%",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = StealthEmerald,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    maxLines = 1,
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(8.dp, min = 4.dp),
+                        vertical = metrics.s(2.dp, min = 1.dp),
+                    ),
                 )
             }
         }
@@ -508,6 +524,9 @@ fun GameScreen(
                 },
             )
         }
+                }
+            }
+        }
     }
 }
 
@@ -531,6 +550,9 @@ private fun ExitConfirmationDialog(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
+    val corner = metrics.corner(16.dp)
+    val btnCorner = metrics.corner(10.dp)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -540,22 +562,29 @@ private fun ExitConfirmationDialog(
     ) {
         Surface(
             color = IronDark.copy(alpha = 0.96f),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(corner),
             border = androidx.compose.foundation.BorderStroke(1.25.dp, AmberGlow.copy(alpha = 0.75f)),
             modifier = Modifier
+                .padding(horizontal = metrics.padH, vertical = metrics.padV)
                 .widthIn(max = 380.dp)
-                .fillMaxWidth(0.86f)
+                .fillMaxWidth(if (metrics.isUltraNarrowW || metrics.isPortrait) 0.94f else 0.86f)
                 .clickable(enabled = false, onClick = {}),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = metrics.s(24.dp, min = 12.dp),
+                        vertical = metrics.s(22.dp, min = 11.dp),
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
             ) {
                 Text(
                     text = "Fechar o jogo?",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = AmberGlow,
+                    textAlign = TextAlign.Center,
                 )
                 Text(
                     text = if (inActiveGame) {
@@ -567,39 +596,81 @@ private fun ExitConfirmationDialog(
                     color = Color(0xFFE6E1D6),
                     textAlign = TextAlign.Center,
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onCancel,
+                if (metrics.isUltraCompact && metrics.isPortrait) {
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("exit_dialog_cancel"),
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(
-                            width = if (!selectedExit) 1.6.dp else 1.dp,
-                            color = if (!selectedExit) AmberGlow else Color(0xFF7D786C),
-                        ),
+                            .fillMaxWidth()
+                            .padding(top = metrics.s(4.dp, min = 2.dp)),
+                        verticalArrangement = Arrangement.spacedBy(metrics.gap),
                     ) {
-                        Text("Continuar", color = Color(0xFFF3EFE6), fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(
+                            onClick = onCancel,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(12.dp, min = 6.dp), vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = metrics.buttonHeight)
+                                .testTag("exit_dialog_cancel"),
+                            shape = RoundedCornerShape(btnCorner),
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (!selectedExit) 1.6.dp else 1.dp,
+                                color = if (!selectedExit) AmberGlow else Color(0xFF7D786C),
+                            ),
+                        ) {
+                            Text("Continuar", color = Color(0xFFF3EFE6), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                        Button(
+                            onClick = onConfirmExit,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(12.dp, min = 6.dp), vertical = 4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = metrics.buttonHeight)
+                                .testTag("exit_dialog_confirm"),
+                            shape = RoundedCornerShape(btnCorner),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF9E2A2B),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text("Fechar", fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
-                    Button(
-                        onClick = onConfirmExit,
+                } else {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("exit_dialog_confirm"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF9E2A2B),
-                            contentColor = Color.White,
-                        ),
+                            .fillMaxWidth()
+                            .padding(top = metrics.s(6.dp, min = 2.dp)),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
                     ) {
-                        Text("Fechar", fontWeight = FontWeight.Bold)
+                        OutlinedButton(
+                            onClick = onCancel,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(10.dp, min = 4.dp), vertical = 4.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = metrics.buttonHeight)
+                                .testTag("exit_dialog_cancel"),
+                            shape = RoundedCornerShape(btnCorner),
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (!selectedExit) 1.6.dp else 1.dp,
+                                color = if (!selectedExit) AmberGlow else Color(0xFF7D786C),
+                            ),
+                        ) {
+                            Text("Continuar", color = Color(0xFFF3EFE6), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Button(
+                            onClick = onConfirmExit,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(10.dp, min = 4.dp), vertical = 4.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = metrics.buttonHeight)
+                                .testTag("exit_dialog_confirm"),
+                            shape = RoundedCornerShape(btnCorner),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF9E2A2B),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text("Fechar", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -696,9 +767,10 @@ private fun BattleShatterTransitionOverlay(
                     val pivotX = (p0x + p1x + p2x + p3x) * 0.25f
                     val pivotY = (p0y + p1y + p2y + p3y) * 0.25f
 
-                    val driftDist = (explode * explode) * (if (r == 0) 340f else 520f) * (0.75f + (idx % 4) * 0.14f)
+                    val driftScale = size.minDimension * if (r == 0) 0.42f else 0.64f
+                    val driftDist = (explode * explode) * driftScale * (0.75f + (idx % 4) * 0.14f)
                     val dx = cos(midA) * driftDist
-                    val dy = sin(midA) * driftDist + explode * explode * 95f
+                    val dy = sin(midA) * driftDist + explode * explode * (size.minDimension * 0.12f)
                     val rotDeg = explode * (if (idx % 2 == 0) 1f else -1f) * (22f + (idx % 5) * 9f)
                     val scale = (1f - explode * 0.34f).coerceIn(0.45f, 1.0f)
 
@@ -728,20 +800,27 @@ private fun BattleShatterTransitionOverlay(
             }
         }
 
+        val metrics = LocalGameUiMetrics.current
         if (label.isNotEmpty() && alpha > 0.22f) {
             Surface(
                 color = ObsidianVoid.copy(alpha = 0.88f * alpha),
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(metrics.corner(4.dp)),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, accent.copy(alpha = alpha)),
+                modifier = Modifier.padding(horizontal = metrics.padH),
             ) {
                 Text(
                     text = label.uppercase(),
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        letterSpacing = 4.sp,
+                        letterSpacing = (4f * metrics.fontScale).sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = accent.copy(alpha = alpha),
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 10.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(32.dp, min = 14.dp),
+                        vertical = metrics.s(10.dp, min = 5.dp),
+                    ),
                 )
             }
         }
@@ -886,46 +965,52 @@ private fun ExploreHudOverlay(
     onTapDrop: (Float, Float) -> Unit,
     onPause: () -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val screenWPx = with(density) { maxWidth.toPx() }
         val screenHPx = with(density) { maxHeight.toPx() }
+        val tagMinW = metrics.s(96.dp, min = 54.dp, max = 128.dp)
+        val tagMinH = metrics.buttonHeight
 
         // Floating tappable 3D-projected drop badges (full-viewport coordinates match OpenGL projection!)
         hud.groundDropTags.forEach { tag ->
             val (dropIcon, dropColor) = dropVisualForKind(tag.kindName)
             val centerXPx = (tag.normX * screenWPx).toInt()
             val centerYPx = (tag.normY * screenHPx).toInt()
-            val halfW = with(density) { 64.dp.roundToPx() }
-            val halfH = with(density) { 24.dp.roundToPx() }
+            val halfW = with(density) { (tagMinW / 2f).roundToPx() }
+            val halfH = with(density) { (tagMinH / 2f).roundToPx() }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .offset { IntOffset(centerXPx - halfW, centerYPx - halfH) }
-                    .widthIn(min = 128.dp)
-                    .heightIn(min = 48.dp)
+                    .widthIn(min = tagMinW)
+                    .heightIn(min = tagMinH)
                     .testTag("ground_drop_tag_${tag.id}")
                     .semantics { contentDescription = "Coletar ${tag.label}" }
                     .clickable { onTapDrop(tag.normX, tag.normY) },
             ) {
                 Surface(
                     color = IronDark.copy(alpha = if (tag.isHighlight) 0.92f else 0.80f),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(metrics.corner(16.dp)),
                     border = androidx.compose.foundation.BorderStroke(
                         if (tag.isHighlight) 1.5.dp else 1.dp,
                         dropColor.copy(alpha = if (tag.isHighlight) 0.95f else 0.72f),
                     ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(
+                            horizontal = metrics.s(9.dp, min = 5.dp),
+                            vertical = metrics.s(4.dp, min = 2.dp),
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                     ) {
                         Icon(
                             imageVector = dropIcon,
                             contentDescription = null,
                             tint = dropColor,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(metrics.s(14.dp, min = 10.dp)),
                         )
                         if (tag.label.isNotEmpty()) {
                             Text(
@@ -935,6 +1020,7 @@ private fun ExploreHudOverlay(
                                 ),
                                 color = ParchmentWhite,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -942,15 +1028,28 @@ private fun ExploreHudOverlay(
             }
         }
 
-        val isCompactW = maxWidth < 560.dp
-        val isShortH = maxHeight < 420.dp
-        val stickScale = when {
-            maxWidth < 400.dp || maxHeight < 340.dp -> 0.72f
-            isCompactW || isShortH -> 0.84f
-            else -> 1.0f
+        val isUltraNarrow = metrics.width < 340.dp
+        val hudPadH = metrics.padH
+        val hudPadV = metrics.padV
+        val stickRadius = metrics.stickOuterRadius(stickSize)
+        val camBtnSize = metrics.iconButtonSize
+        val camIconSize = metrics.s(20.dp, min = 13.dp, max = 24.dp)
+
+        val zoneInfo: Pair<String, Color>? = when (hud.worldZone) {
+            WorldZone.BEACH -> "Praia do Penhasco" to Color(0xFFEBD08A)
+            WorldZone.WORLD_MAP -> "Mapa Mundial (Costa)" to AmberGlow
+            WorldZone.HIGHLAND_WORLD_MAP -> "Planalto das Montanhas Altas" to Color(0xFF7DD3FC)
+            WorldZone.VILLAGE -> "Vila de Cinzabruna" to Color(0xFF9BE5A5)
+            WorldZone.MOUNTAIN_CITY -> "Cidadela de Alta Pedra" to Color(0xFFFFD166)
+            WorldZone.INTERIOR -> hud.interiorTitle.ifBlank { "Interior" } to Color(0xFFFFCB77)
+            WorldZone.TEST_ROOM -> "Sala de Testes (Debug)" to Color(0xFFC084FC)
+            WorldZone.CAVERN -> {
+                val chestTxt = if (hud.cavernChestsTotalCount > 0) " · Baús ${hud.cavernChestsOpenedCount}/${hud.cavernChestsTotalCount}" else ""
+                val puzTxt = if (hud.cavernPuzzlesTotal > 0) " · Runas ${hud.cavernPuzzlesSolved}/${hud.cavernPuzzlesTotal}" else ""
+                "Caverna · A${hud.cavernFloor}$chestTxt$puzTxt" to Color(0xFF5CE6F5)
+            }
+            else -> null
         }
-        val hudPadH = if (isCompactW) 10.dp else 16.dp
-        val hudPadV = if (isShortH) 6.dp else 10.dp
 
         Box(
             modifier = Modifier
@@ -958,297 +1057,383 @@ private fun ExploreHudOverlay(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = hudPadH, vertical = hudPadV),
         ) {
-        // Top row (clean exploration HUD: NO hero status bar, NO monster count, NO drop percentage)
-        Row(
-            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Surface(
-                color = IronDark.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(6.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline.copy(alpha = 0.7f)),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = when (hud.inputMode) {
-                            InputDeviceMode.TOUCH -> Icons.Default.TouchApp
-                            InputDeviceMode.KEYBOARD -> Icons.Default.Keyboard
-                            InputDeviceMode.GAMEPAD -> Icons.Default.Gamepad
-                        },
-                        contentDescription = stringResource(R.string.cd_controls_hint),
-                        tint = AmberGold,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = when (hud.inputMode) {
-                            InputDeviceMode.TOUCH -> "Touch"
-                            InputDeviceMode.KEYBOARD -> "Teclado"
-                            InputDeviceMode.GAMEPAD -> "USB"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ParchmentWhite,
-                    )
-                }
-            }
-
+            // Top bar: cleanly adapts to portrait and ultra-narrow floating windows
             Row(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(start = if (isCompactW) 6.dp else 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (isCompactW) 5.dp else 8.dp),
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
-                if (hud.worldZone == WorldZone.BEACH || hud.worldZone == WorldZone.WORLD_MAP || hud.worldZone == WorldZone.HIGHLAND_WORLD_MAP || hud.worldZone == WorldZone.CAVERN || hud.worldZone == WorldZone.VILLAGE || hud.worldZone == WorldZone.MOUNTAIN_CITY || hud.worldZone == WorldZone.INTERIOR || hud.worldZone == WorldZone.TEST_ROOM) {
-                    val zoneLabel = when (hud.worldZone) {
-                        WorldZone.BEACH -> "Praia do Penhasco"
-                        WorldZone.WORLD_MAP -> "Mapa Mundial (Costa)"
-                        WorldZone.HIGHLAND_WORLD_MAP -> "Planalto das Montanhas Altas"
-                        WorldZone.VILLAGE -> "Vila de Cinzabruna"
-                        WorldZone.MOUNTAIN_CITY -> "Cidadela de Alta Pedra"
-                        WorldZone.INTERIOR -> hud.interiorTitle.ifBlank { "Interior" }
-                        WorldZone.TEST_ROOM -> "Sala de Testes (Debug)"
-                        else -> {
-                            val chestTxt = if (hud.cavernChestsTotalCount > 0) " · Baús ${hud.cavernChestsOpenedCount}/${hud.cavernChestsTotalCount}" else ""
-                            val puzTxt = if (hud.cavernPuzzlesTotal > 0) " · Runas ${hud.cavernPuzzlesSolved}/${hud.cavernPuzzlesTotal}" else ""
-                            "Caverna · A${hud.cavernFloor}$chestTxt$puzTxt"
-                        }
-                    }
-                    val zoneAccent = when (hud.worldZone) {
-                        WorldZone.BEACH -> Color(0xFFEBD08A)
-                        WorldZone.HIGHLAND_WORLD_MAP -> Color(0xFF7DD3FC)
-                        WorldZone.CAVERN -> Color(0xFF5CE6F5)
-                        WorldZone.VILLAGE -> Color(0xFF9BE5A5)
-                        WorldZone.MOUNTAIN_CITY -> Color(0xFFFFD166)
-                        WorldZone.INTERIOR -> Color(0xFFFFCB77)
-                        WorldZone.TEST_ROOM -> Color(0xFFC084FC)
-                        else -> AmberGlow
-                    }
-                    Surface(
-                        color = IronDark.copy(alpha = 0.80f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, zoneAccent.copy(alpha = 0.72f)),
-                        modifier = Modifier.weight(1f, fill = false),
-                    ) {
-                        Text(
-                            text = zoneLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = zoneAccent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = if (isCompactW) 8.dp else 10.dp, vertical = 7.dp),
-                        )
-                    }
-                }
-                ObjectiveCompass(angleRad = hud.compassAngleRad)
                 Surface(
-                    color = IronDark.copy(alpha = 0.80f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.65f)),
-                ) {
-                    IconButton(onClick = onPause, modifier = Modifier.testTag("pause_button")) {
-                        Icon(Icons.Default.Menu, contentDescription = "Abrir menu", tint = AmberGlow)
-                    }
-                }
-            }
-        }
-
-        // Stealth & Glândula de Gelo drop banners near top-center
-        Column(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            AnimatedVisibility(
-                visible = hud.saveBannerText.isNotEmpty(),
-                enter = fadeIn() + scaleIn(spring()),
-                exit = fadeOut(),
-            ) {
-                val crystal = Color(0xFF52F2FF)
-                Surface(
-                    color = IronDark.copy(alpha = 0.92f),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, crystal),
+                    color = IronDark.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(metrics.corner(6.dp)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline.copy(alpha = 0.7f)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(
+                            horizontal = metrics.s(8.dp, min = 5.dp),
+                            vertical = metrics.s(4.dp, min = 2.dp),
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Default.Save, contentDescription = null, tint = crystal, modifier = Modifier.size(16.dp))
-                        Text(hud.saveBannerText, style = MaterialTheme.typography.labelMedium, color = crystal)
-                    }
-                }
-            }
-            AnimatedVisibility(
-                visible = hud.dropBannerText.isNotEmpty(),
-                enter = fadeIn() + scaleIn(spring()),
-                exit = fadeOut(),
-            ) {
-                val frost = Color(0xFF63F0FF)
-                Surface(
-                    color = IronDark.copy(alpha = 0.90f),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, frost),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Default.AcUnit, contentDescription = null, tint = frost, modifier = Modifier.size(16.dp))
-                        Text(hud.dropBannerText, style = MaterialTheme.typography.labelMedium, color = frost)
-                    }
-                }
-            }
-            AnimatedVisibility(
-                visible = hud.stealthHint.isNotEmpty(),
-                enter = fadeIn() + scaleIn(spring()),
-                exit = fadeOut(),
-            ) {
-                val accent = if (hud.stealthHintPositive) StealthEmerald else BloodBright
-                Surface(
-                    color = IronDark.copy(alpha = 0.88f),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, accent),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp)),
                     ) {
                         Icon(
-                            imageVector = if (hud.stealthHintPositive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(16.dp),
+                            imageVector = when (hud.inputMode) {
+                                InputDeviceMode.TOUCH -> Icons.Default.TouchApp
+                                InputDeviceMode.KEYBOARD -> Icons.Default.Keyboard
+                                InputDeviceMode.GAMEPAD -> Icons.Default.Gamepad
+                            },
+                            contentDescription = stringResource(R.string.cd_controls_hint),
+                            tint = AmberGold,
+                            modifier = Modifier.size(metrics.s(14.dp, min = 10.dp)),
                         )
-                        Text(hud.stealthHint, style = MaterialTheme.typography.labelMedium, color = accent)
+                        if (!isUltraNarrow) {
+                            Text(
+                                text = when (hud.inputMode) {
+                                    InputDeviceMode.TOUCH -> "Touch"
+                                    InputDeviceMode.KEYBOARD -> "Teclado"
+                                    InputDeviceMode.GAMEPAD -> "USB"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ParchmentWhite,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
-            }
-        }
-
-        val usingGamepad = hud.joystickConnected || hud.inputMode == InputDeviceMode.GAMEPAD
-        val prompt = hud.interactPrompt
-        val dropPair = if (prompt.startsWith("Coletar")) dropVisualForPrompt(prompt) else null
-        val btnColor = when {
-            dropPair != null -> dropPair.second
-            prompt == "Salvar e Restaurar" -> Color(0xFF52F2FF)
-            prompt == "Abrir Baú" -> AmberGlow
-            prompt == "Entregar Glândula" -> Color(0xFF63F0FF)
-            prompt == "Abrir Porta" -> AmberGlow
-            prompt == "Falar" -> ParchmentWhite
-            hud.canAmbushNow -> StealthEmerald
-            else -> AmberGold
-        }
-        val btnIcon = when {
-            dropPair != null -> dropPair.first
-            prompt == "Salvar e Restaurar" -> Icons.Default.Save
-            prompt == "Abrir Baú" -> Icons.Default.Inventory2
-            prompt == "Entregar Glândula" -> Icons.Default.AcUnit
-            prompt == "Abrir Porta" -> Icons.Default.MeetingRoom
-            prompt == "Falar" -> Icons.Default.ChatBubbleOutline
-            else -> Icons.Default.Bolt
-        }
-        val btnLabel = when {
-            prompt.isNotEmpty() -> prompt
-            hud.canAmbushNow -> "Emboscada"
-            hud.worldZone == WorldZone.GROTTO || hud.worldZone == WorldZone.WORLD_MAP || hud.worldZone == WorldZone.HIGHLAND_WORLD_MAP -> "Examinar"
-            else -> "Atacar"
-        }
-
-        if (usingGamepad) {
-            // Clean controller HUD: hide virtual stick, camera buttons, and persistent action button.
-            // Show only a sleek minimal prompt chip when something interactive is within reach.
-            if (prompt.isNotEmpty() || hud.canAmbushNow) {
-                Surface(
-                    onClick = onPrimaryAction,
-                    color = IronDark.copy(alpha = 0.82f),
-                    shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, btnColor.copy(alpha = 0.88f)),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 14.dp)
-                        .heightIn(min = 48.dp)
-                        .testTag("explore_strike_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    ) {
-                        Icon(btnIcon, contentDescription = btnLabel, tint = btnColor, modifier = Modifier.size(18.dp))
-                        Text(btnLabel, style = MaterialTheme.typography.labelLarge, color = ParchmentWhite)
-                    }
-                }
-            }
-        } else {
-            // Touch / Keyboard HUD: virtual analog stick + camera turn + honest action button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                VirtualThumbstick(
-                    onChange = onStickChange,
-                    outerRadiusDp = (stickSize.dpValue / 2f).dp * stickScale,
-                )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(if (isCompactW) 6.dp else 10.dp),
-                    verticalAlignment = Alignment.Bottom,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(start = metrics.gap),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp)),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Surface(
-                        color = IronDark.copy(alpha = 0.72f),
-                        shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
-                    ) {
-                        IconButton(onClick = { onCameraNudge(0.55f) }, modifier = Modifier.testTag("cam_left_button")) {
-                            Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite)
+                    if (zoneInfo != null) {
+                        val (zoneLabel, zoneAccent) = zoneInfo
+                        Surface(
+                            color = IronDark.copy(alpha = 0.80f),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, zoneAccent.copy(alpha = 0.72f)),
+                            modifier = Modifier.weight(1f, fill = false),
+                        ) {
+                            Text(
+                                text = zoneLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = zoneAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(
+                                    horizontal = metrics.s(10.dp, min = 5.dp),
+                                    vertical = metrics.s(7.dp, min = 4.dp),
+                                ),
+                            )
                         }
                     }
-                    Surface(
-                        color = IronDark.copy(alpha = 0.72f),
-                        shape = CircleShape,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
-                    ) {
-                        IconButton(onClick = { onCameraNudge(-0.55f) }, modifier = Modifier.testTag("cam_right_button")) {
-                            Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite)
-                        }
+                    if (!isUltraNarrow) {
+                        ObjectiveCompass(angleRad = hud.compassAngleRad, sizeDp = metrics.compassSize)
                     }
-                    Button(
-                        onClick = onPrimaryAction,
-                        shape = RoundedCornerShape(28.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            horizontal = if (isCompactW) 12.dp else 20.dp,
-                            vertical = 8.dp,
-                        ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = btnColor,
-                            contentColor = IronDark,
-                        ),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .widthIn(max = if (isCompactW) 148.dp else 220.dp)
-                            .testTag("explore_strike_button"),
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                     ) {
-                        Icon(btnIcon, contentDescription = stringResource(R.string.cd_attack), modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(if (isCompactW) 4.dp else 6.dp))
-                        Text(btnLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Surface(
+                            color = IronDark.copy(alpha = 0.80f),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.65f)),
+                        ) {
+                            IconButton(
+                                onClick = onPause,
+                                modifier = Modifier
+                                    .size(camBtnSize)
+                                    .testTag("pause_button"),
+                            ) {
+                                Icon(
+                                    Icons.Default.Menu,
+                                    contentDescription = "Abrir menu",
+                                    tint = AmberGlow,
+                                    modifier = Modifier.size(camIconSize),
+                                )
+                            }
+                        }
+                        if (isUltraNarrow) {
+                            ObjectiveCompass(angleRad = hud.compassAngleRad, sizeDp = metrics.compassSize)
+                        }
                     }
                 }
             }
-        }
+
+            // Stealth, save & drop banners positioned cleanly below the top bar
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = metrics.s(if (metrics.isPortrait) 48.dp else 10.dp, min = 26.dp))
+                    .widthIn(max = (metrics.width * 0.88f).coerceAtLeast(140.dp)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
+            ) {
+                AnimatedVisibility(
+                    visible = hud.saveBannerText.isNotEmpty(),
+                    enter = fadeIn() + scaleIn(spring()),
+                    exit = fadeOut(),
+                ) {
+                    val crystal = Color(0xFF52F2FF)
+                    Surface(
+                        color = IronDark.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(metrics.corner(20.dp)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, crystal),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(14.dp, min = 8.dp),
+                                vertical = metrics.s(6.dp, min = 3.dp),
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null, tint = crystal, modifier = Modifier.size(metrics.s(16.dp, min = 11.dp)))
+                            Text(hud.saveBannerText, style = MaterialTheme.typography.labelMedium, color = crystal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = hud.dropBannerText.isNotEmpty(),
+                    enter = fadeIn() + scaleIn(spring()),
+                    exit = fadeOut(),
+                ) {
+                    val frost = Color(0xFF63F0FF)
+                    Surface(
+                        color = IronDark.copy(alpha = 0.90f),
+                        shape = RoundedCornerShape(metrics.corner(20.dp)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, frost),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(14.dp, min = 8.dp),
+                                vertical = metrics.s(6.dp, min = 3.dp),
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
+                        ) {
+                            Icon(Icons.Default.AcUnit, contentDescription = null, tint = frost, modifier = Modifier.size(metrics.s(16.dp, min = 11.dp)))
+                            Text(hud.dropBannerText, style = MaterialTheme.typography.labelMedium, color = frost, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = hud.stealthHint.isNotEmpty(),
+                    enter = fadeIn() + scaleIn(spring()),
+                    exit = fadeOut(),
+                ) {
+                    val accent = if (hud.stealthHintPositive) StealthEmerald else BloodBright
+                    Surface(
+                        color = IronDark.copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(metrics.corner(20.dp)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, accent),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(14.dp, min = 8.dp),
+                                vertical = metrics.s(6.dp, min = 3.dp),
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
+                        ) {
+                            Icon(
+                                imageVector = if (hud.stealthHintPositive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(metrics.s(16.dp, min = 11.dp)),
+                            )
+                            Text(hud.stealthHint, style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+
+            val usingGamepad = hud.joystickConnected || hud.inputMode == InputDeviceMode.GAMEPAD
+            val prompt = hud.interactPrompt
+            val dropPair = if (prompt.startsWith("Coletar")) dropVisualForPrompt(prompt) else null
+            val btnColor = when {
+                dropPair != null -> dropPair.second
+                prompt == "Salvar e Restaurar" -> Color(0xFF52F2FF)
+                prompt == "Abrir Baú" -> AmberGlow
+                prompt == "Entregar Glândula" -> Color(0xFF63F0FF)
+                prompt == "Abrir Porta" -> AmberGlow
+                prompt == "Falar" -> ParchmentWhite
+                hud.canAmbushNow -> StealthEmerald
+                else -> AmberGold
+            }
+            val btnIcon = when {
+                dropPair != null -> dropPair.first
+                prompt == "Salvar e Restaurar" -> Icons.Default.Save
+                prompt == "Abrir Baú" -> Icons.Default.Inventory2
+                prompt == "Entregar Glândula" -> Icons.Default.AcUnit
+                prompt == "Abrir Porta" -> Icons.Default.MeetingRoom
+                prompt == "Falar" -> Icons.Default.ChatBubbleOutline
+                else -> Icons.Default.Bolt
+            }
+            val btnLabel = when {
+                prompt.isNotEmpty() -> prompt
+                hud.canAmbushNow -> "Emboscada"
+                hud.worldZone == WorldZone.GROTTO || hud.worldZone == WorldZone.WORLD_MAP || hud.worldZone == WorldZone.HIGHLAND_WORLD_MAP -> "Examinar"
+                else -> "Atacar"
+            }
+
+            if (usingGamepad) {
+                if (prompt.isNotEmpty() || hud.canAmbushNow) {
+                    Surface(
+                        onClick = onPrimaryAction,
+                        color = IronDark.copy(alpha = 0.82f),
+                        shape = RoundedCornerShape(metrics.corner(20.dp)),
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, btnColor.copy(alpha = 0.88f)),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = metrics.s(14.dp, min = 6.dp))
+                            .heightIn(min = metrics.buttonHeight)
+                            .testTag("explore_strike_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(16.dp, min = 9.dp),
+                                vertical = metrics.s(10.dp, min = 4.dp),
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
+                        ) {
+                            Icon(btnIcon, contentDescription = btnLabel, tint = btnColor, modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                            Text(btnLabel, style = MaterialTheme.typography.labelLarge, color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            } else {
+                // Touch / Keyboard HUD: ergonomic stacked right controls in portrait/narrow windows
+                val stackRightControls = metrics.isPortrait || metrics.width < 460.dp
+                val maxActionW = if (stackRightControls) {
+                    (metrics.width - stickRadius * 2 - hudPadH * 2 - 12.dp).coerceIn(72.dp, 180.dp)
+                } else {
+                    (metrics.width * 0.28f).coerceIn(92.dp, 220.dp)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = metrics.s(4.dp, min = 2.dp)),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    VirtualThumbstick(
+                        onChange = onStickChange,
+                        outerRadiusDp = stickRadius,
+                    )
+
+                    if (stackRightControls) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
+                                Surface(
+                                    color = IronDark.copy(alpha = 0.72f),
+                                    shape = CircleShape,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
+                                ) {
+                                    IconButton(
+                                        onClick = { onCameraNudge(0.55f) },
+                                        modifier = Modifier.size(camBtnSize).testTag("cam_left_button"),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite, modifier = Modifier.size(camIconSize))
+                                    }
+                                }
+                                Surface(
+                                    color = IronDark.copy(alpha = 0.72f),
+                                    shape = CircleShape,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
+                                ) {
+                                    IconButton(
+                                        onClick = { onCameraNudge(-0.55f) },
+                                        modifier = Modifier.size(camBtnSize).testTag("cam_right_button"),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite, modifier = Modifier.size(camIconSize))
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = onPrimaryAction,
+                                shape = RoundedCornerShape(metrics.buttonHeight / 2f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = metrics.s(14.dp, min = 8.dp),
+                                    vertical = metrics.s(6.dp, min = 2.dp),
+                                ),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = btnColor,
+                                    contentColor = IronDark,
+                                ),
+                                modifier = Modifier
+                                    .height(metrics.buttonHeight)
+                                    .widthIn(min = metrics.s(76.dp, min = 56.dp), max = maxActionW)
+                                    .testTag("explore_strike_button"),
+                            ) {
+                                Icon(btnIcon, contentDescription = stringResource(R.string.cd_attack), modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                                Spacer(modifier = Modifier.width(metrics.s(4.dp, min = 2.dp)))
+                                Text(btnLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Surface(
+                                color = IronDark.copy(alpha = 0.72f),
+                                shape = CircleShape,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
+                            ) {
+                                IconButton(
+                                    onClick = { onCameraNudge(0.55f) },
+                                    modifier = Modifier.size(camBtnSize).testTag("cam_left_button"),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite, modifier = Modifier.size(camIconSize))
+                                }
+                            }
+                            Surface(
+                                color = IronDark.copy(alpha = 0.72f),
+                                shape = CircleShape,
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline),
+                            ) {
+                                IconButton(
+                                    onClick = { onCameraNudge(-0.55f) },
+                                    modifier = Modifier.size(camBtnSize).testTag("cam_right_button"),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = stringResource(R.string.cd_camera_turn), tint = ParchmentWhite, modifier = Modifier.size(camIconSize))
+                                }
+                            }
+                            Button(
+                                onClick = onPrimaryAction,
+                                shape = RoundedCornerShape(metrics.buttonHeight / 2f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = metrics.s(18.dp, min = 9.dp),
+                                    vertical = metrics.s(8.dp, min = 2.dp),
+                                ),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = btnColor,
+                                    contentColor = IronDark,
+                                ),
+                                modifier = Modifier
+                                    .height(metrics.buttonHeight)
+                                    .widthIn(max = maxActionW)
+                                    .testTag("explore_strike_button"),
+                            ) {
+                                Icon(btnIcon, contentDescription = stringResource(R.string.cd_attack), modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                                Spacer(modifier = Modifier.width(metrics.s(6.dp, min = 3.dp)))
+                                Text(btnLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1485,248 +1670,393 @@ private fun GrandiaBattleOverlay(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        val isCompactW = maxWidth < 660.dp
-        val isVeryNarrow = maxWidth < 460.dp
-        val isShortH = maxHeight < 420.dp
-        val padH = if (isVeryNarrow) 6.dp else if (isCompactW) 10.dp else 14.dp
-        val padV = if (isShortH) 6.dp else 10.dp
-        val usableW = (maxWidth - padH * 2).coerceAtLeast(240.dp)
-        val autoReserve = if (isVeryNarrow) 78.dp else 94.dp
-        val partyAvailW = (usableW - autoReserve).coerceAtLeast(150.dp)
-        val ipScale = when {
-            maxWidth < 420.dp || maxHeight < 330.dp -> 0.70f
-            maxWidth < 580.dp || isShortH -> 0.80f
-            else -> 1.0f
-        }
-        val ringScale = when {
-            maxWidth < 420.dp || maxHeight < 340.dp -> 0.72f
-            maxWidth < 580.dp || isShortH -> 0.84f
-            else -> 1.0f
-        }
-        val reservedWheelEnd = (168.dp * ipScale) + 6.dp
-        val bannerTop = if (isCompactW) 56.dp else 66.dp
-        val skillMaxW = (usableW - 4.dp).coerceAtMost(418.dp)
-        val skillMaxH = (maxHeight * if (isShortH) 0.56f else 0.62f).coerceIn(148.dp, 246.dp)
+        val isPortrait = metrics.isPortrait
+        val isCompactW = metrics.width < 660.dp
+        val isVeryNarrow = metrics.width < 460.dp
+        val isShortH = metrics.isShortH
+        val padH = metrics.padH
+        val padV = metrics.padV
+        val usableW = (maxWidth - padH * 2).coerceAtLeast(180.dp)
+
+        // In portrait, give the party strip a full-width top row with Auto tucked neatly beneath/corner
+        val autoReserve = if (isPortrait) 0.dp else metrics.s(96.dp, min = 58.dp, max = 104.dp)
+        val partyAvailW = (usableW - autoReserve).coerceAtLeast(130.dp)
+
+        // Dynamically size command ring & IP wheel so they NEVER overlap on narrow/windowed/portrait screens
+        val baseIpScale = metrics.ipWheelScale
+        val baseRingScale = metrics.cmdRingScale
+        val portraitDockScale = if (isPortrait) {
+            val neededBase = 282f + 168f + 10f
+            (usableW.value / neededBase).coerceIn(0.44f, 0.90f)
+        } else 1f
+        val ipScale = if (isPortrait) {
+            minOf(baseIpScale, portraitDockScale * 1.06f).coerceIn(0.44f, 0.94f)
+        } else baseIpScale
+        val ringScale = if (isPortrait) {
+            minOf(baseRingScale, portraitDockScale * 0.98f).coerceIn(0.44f, 0.92f)
+        } else baseRingScale
+
+        val reservedWheelEnd = if (isPortrait) 0.dp else (168.dp * ipScale) + metrics.s(6.dp, min = 2.dp)
+        val partyApproxH = metrics.s(60.dp, min = 34.dp, max = 64.dp)
+        val bannerTop = partyApproxH + if (isPortrait) metrics.s(30.dp, min = 22.dp) else metrics.s(6.dp, min = 2.dp)
+        val skillMaxW = (usableW - 4.dp).coerceAtMost(if (isPortrait) 480.dp else 420.dp)
+        val skillMaxH = (maxHeight * if (isPortrait) 0.44f else if (isShortH) 0.56f else 0.62f).coerceIn(112.dp, 290.dp)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = padH, vertical = padV),
         ) {
-        // TOP-LEFT -> TOP: Authentic Grandia Xtreme gold party HP/SP strip (auto-fits narrow pop-ups!)
-        GrandiaXtremePartyStrip(
-            hud = hud,
-            availableWidthDp = partyAvailW,
-            compact = isCompactW,
-            modifier = Modifier.align(Alignment.TopStart),
-        )
-
-        // TOP-RIGHT: Clean discreet Auto toggle (no pause or overlay menus in battle)
-        CompactTopRightBattleControls(
-            autoActive = hud.autoBattleEnabled,
-            onToggleAuto = onToggleAuto,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
-
-        // UPPER-CENTER: Compact action / combo / damage pop-ins
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = bannerTop, start = 8.dp, end = 8.dp),
-        ) {
-            AnimatedVisibility(visible = battle.bannerText.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                val bannerAccent = when {
-                    battle.cancelFlashText == "CANCEL!" -> BloodBright
-                    battle.initiative == InitiativeType.BACKSTAB_PLAYER && battle.turnCount == 1 -> StealthEmerald
-                    battle.initiative == InitiativeType.AMBUSH_ENEMY && battle.turnCount == 1 -> BloodBright
-                    enemyCharging -> BloodBright
-                    else -> AmberGold
+            // TOP: Party HP/SP strip + Auto toggle
+            if (isPortrait) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                    verticalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp)),
+                ) {
+                    GrandiaXtremePartyStrip(
+                        hud = hud,
+                        availableWidthDp = usableW,
+                        compact = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        CompactTopRightBattleControls(
+                            autoActive = hud.autoBattleEnabled,
+                            onToggleAuto = onToggleAuto,
+                        )
+                    }
                 }
-                Text(
-                    text = battle.bannerText,
-                    style = (if (isCompactW) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.6.sp,
-                    ),
-                    color = bannerAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            } else {
+                GrandiaXtremePartyStrip(
+                    hud = hud,
+                    availableWidthDp = partyAvailW,
+                    compact = isCompactW,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+                CompactTopRightBattleControls(
+                    autoActive = hud.autoBattleEnabled,
+                    onToggleAuto = onToggleAuto,
+                    modifier = Modifier.align(Alignment.TopEnd),
                 )
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            // UPPER-CENTER: Compact action / combo / damage pop-ins
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(metrics.s(2.dp, min = 1.dp)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = bannerTop, start = metrics.s(6.dp, min = 2.dp), end = metrics.s(6.dp, min = 2.dp)),
             ) {
-                AnimatedVisibility(visible = battle.cancelFlashText.isNotEmpty(), enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
-                    val flashColor = when {
-                        battle.cancelFlashText.contains("CANCEL") -> BloodBright
-                        battle.cancelFlashText.contains("ESQUIVA") -> Color(0xFF34F5B1)
-                        battle.cancelFlashText.contains("ERROU") -> Color(0xFFFFB84D)
-                        battle.cancelFlashText.contains("FRAQUEZA") -> Color(0xFF72EFDD)
-                        battle.cancelFlashText.contains("RESISTE") -> AshMuted
-                        else -> AmberGlow
+                AnimatedVisibility(visible = battle.bannerText.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    val bannerAccent = when {
+                        battle.cancelFlashText == "CANCEL!" -> BloodBright
+                        battle.initiative == InitiativeType.BACKSTAB_PLAYER && battle.turnCount == 1 -> StealthEmerald
+                        battle.initiative == InitiativeType.AMBUSH_ENEMY && battle.turnCount == 1 -> BloodBright
+                        enemyCharging -> BloodBright
+                        else -> AmberGold
                     }
                     Text(
-                        text = battle.cancelFlashText,
-                        style = (if (isCompactW) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall).copy(
+                        text = battle.bannerText,
+                        style = (if (isCompactW || isPortrait) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(
                             fontStyle = FontStyle.Italic,
-                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (0.6f * metrics.fontScale).sp,
                         ),
-                        color = flashColor,
+                        color = bannerAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                AnimatedVisibility(visible = battle.lastDamageText.isNotEmpty(), enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
-                    val dmgCol = when {
-                        battle.lastDamageText.contains("ESQUIVA") -> Color(0xFF34F5B1)
-                        battle.lastDamageText.contains("ERROU") -> Color(0xFFFFB84D)
-                        battle.lastDamageToEnemy -> AmberGlow
-                        battle.lastDamageText.startsWith("+") -> StealthEmerald
-                        else -> BloodBright
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedVisibility(visible = battle.cancelFlashText.isNotEmpty(), enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
+                        val flashColor = when {
+                            battle.cancelFlashText.contains("CANCEL") -> BloodBright
+                            battle.cancelFlashText.contains("ESQUIVA") -> Color(0xFF34F5B1)
+                            battle.cancelFlashText.contains("ERROU") -> Color(0xFFFFB84D)
+                            battle.cancelFlashText.contains("FRAQUEZA") -> Color(0xFF72EFDD)
+                            battle.cancelFlashText.contains("RESISTE") -> AshMuted
+                            else -> AmberGlow
+                        }
+                        Text(
+                            text = battle.cancelFlashText,
+                            style = (if (isCompactW || isPortrait) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall).copy(
+                                fontStyle = FontStyle.Italic,
+                                letterSpacing = (1.2f * metrics.fontScale).sp,
+                            ),
+                            color = flashColor,
+                            maxLines = 1,
+                        )
                     }
-                    Text(
-                        text = battle.lastDamageText,
-                        style = (if (isCompactW) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall).copy(fontStyle = FontStyle.Italic),
-                        color = dmgCol,
-                    )
-                }
-                AnimatedVisibility(visible = battle.comboCount >= 2, enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
-                    Text(
-                        text = "${battle.comboCount} HITS · ${battle.comboDamage}",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontStyle = FontStyle.Italic,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.8.sp,
-                        ),
-                        color = AmberGlow,
-                    )
+                    AnimatedVisibility(visible = battle.lastDamageText.isNotEmpty(), enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
+                        val dmgCol = when {
+                            battle.lastDamageText.contains("ESQUIVA") -> Color(0xFF34F5B1)
+                            battle.lastDamageText.contains("ERROU") -> Color(0xFFFFB84D)
+                            battle.lastDamageToEnemy -> AmberGlow
+                            battle.lastDamageText.startsWith("+") -> StealthEmerald
+                            else -> BloodBright
+                        }
+                        Text(
+                            text = battle.lastDamageText,
+                            style = (if (isCompactW || isPortrait) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall).copy(fontStyle = FontStyle.Italic),
+                            color = dmgCol,
+                            maxLines = 1,
+                        )
+                    }
+                    AnimatedVisibility(visible = battle.comboCount >= 2, enter = scaleIn(spring()) + fadeIn(), exit = fadeOut()) {
+                        Text(
+                            text = "${battle.comboCount} HITS · ${battle.comboDamage}",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontStyle = FontStyle.Italic,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (0.8f * metrics.fontScale).sp,
+                            ),
+                            color = AmberGlow,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
-        }
 
-        // CENTER-LEFT: Authentic Grandia / Grandia Xtreme 3D vertical-elliptical command icon ring
-        AnimatedVisibility(
-            visible = showCommands && cmdStep == BattleCmdStep.RING,
-            enter = scaleIn(spring()) + fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = if (isCompactW) 4.dp else 18.dp, top = if (isShortH) 12.dp else 22.dp),
-        ) {
-            GrandiaXtremeCommandRing(
-                selectedIndex = ringIndex,
-                potions = hud.stats.potions,
-                canAffordAnySp = canAffordAnySp,
-                canAffordAnyMp = canAffordAnyMp,
-                enemyCharging = enemyCharging,
-                queueFlipSeq = ringFlipSeq,
-                queueFlipDir = ringFlipDir,
-                onRotateQueue = rotateRingQueue,
-                onChangeIndex = { ringIndex = it },
-                onConfirm = ::pickRingOption,
-                ringScale = ringScale,
-            )
-        }
+            if (isPortrait) {
+                // PORTRAIT BOTTOM DOCK: leaves the entire middle 3D battlefield unobstructed!
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AnimatedVisibility(
+                        visible = showCommands && cmdStep == BattleCmdStep.SKILLS,
+                        enter = scaleIn(spring()) + fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        ExpandableBattleSkillPanel(
+                            stats = hud.stats,
+                            infiniteMpSp = hud.debugInfiniteMpSp,
+                            enemyCharging = enemyCharging,
+                            activeTab = activeSkillTab,
+                            focusedSkillIdx = if (showGamepadHints) focusedSkillIdx else -1,
+                            onChangeTab = {
+                                activeSkillTab = it
+                                focusedSkillIdx = 0
+                            },
+                            onPickSkill = ::pickSkill,
+                            onBack = { cmdStep = BattleCmdStep.RING },
+                            isLinaTurn = isLinaTurn,
+                            linaStats = linaStats,
+                            isRafahTurn = isRafahTurn,
+                            rafahStats = rafahStats,
+                            maxPanelWidthDp = skillMaxW,
+                            maxPanelHeightDp = skillMaxH,
+                            compactPanel = true,
+                        )
+                    }
 
-        // CENTER: Expandable tabbed Skills window (SP | MP 1 | MP 2 | MP 3)
-        AnimatedVisibility(
-            visible = showCommands && cmdStep == BattleCmdStep.SKILLS,
-            enter = scaleIn(spring()) + fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(top = if (isShortH) 8.dp else 18.dp),
-        ) {
-            ExpandableBattleSkillPanel(
-                stats = hud.stats,
-                infiniteMpSp = hud.debugInfiniteMpSp,
-                enemyCharging = enemyCharging,
-                activeTab = activeSkillTab,
-                focusedSkillIdx = if (showGamepadHints) focusedSkillIdx else -1,
-                onChangeTab = {
-                    activeSkillTab = it
-                    focusedSkillIdx = 0
-                },
-                onPickSkill = ::pickSkill,
-                onBack = { cmdStep = BattleCmdStep.RING },
-                isLinaTurn = isLinaTurn,
-                linaStats = linaStats,
-                isRafahTurn = isRafahTurn,
-                rafahStats = rafahStats,
-                maxPanelWidthDp = skillMaxW,
-                maxPanelHeightDp = skillMaxH,
-                compactPanel = isCompactW,
-            )
-        }
+                    AnimatedVisibility(
+                        visible = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET && pendingCmd != null,
+                        enter = scaleIn(spring()) + fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        TargetSelectionBanner(
+                            actionLabel = pendingLabel,
+                            isArea = pendingIsArea,
+                            targetName = selectedEnemyName,
+                            livingCount = livingEnemies.size,
+                            onConfirm = { pendingCmd?.let(::executePending) },
+                            onCancel = {
+                                cmdStep = if (pendingCmd is PendingBattleCmd.Skill) BattleCmdStep.SKILLS else BattleCmdStep.RING
+                                pendingCmd = null
+                            },
+                        )
+                    }
 
-        // TARGET SELECTION BAR: clean plain action button ("Atacar" / "Lançar" / "Voltar")
-        AnimatedVisibility(
-            visible = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET && pendingCmd != null,
-            enter = scaleIn(spring()) + fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(bottom = if (isCompactW) 58.dp else 66.dp, end = if (isVeryNarrow) 0.dp else reservedWheelEnd),
-        ) {
-            TargetSelectionBanner(
-                actionLabel = pendingLabel,
-                isArea = pendingIsArea,
-                targetName = selectedEnemyName,
-                livingCount = livingEnemies.size,
-                onConfirm = { pendingCmd?.let(::executePending) },
-                onCancel = {
-                    cmdStep = if (pendingCmd is PendingBattleCmd.Skill) BattleCmdStep.SKILLS else BattleCmdStep.RING
-                    pendingCmd = null
-                },
-            )
-        }
+                    EnemyBottomRowPanel(
+                        battle = battle,
+                        selectingTarget = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET,
+                        isAreaTarget = pendingIsArea,
+                        onEnemyTap = { slotId ->
+                            if (showCommands && cmdStep == BattleCmdStep.SELECT_TARGET) {
+                                val cmd = pendingCmd
+                                if (cmd != null) {
+                                    if (pendingIsArea || battle.selectedEnemySlotId == slotId) {
+                                        onSelectTarget(slotId)
+                                        executePending(cmd)
+                                    } else {
+                                        onSelectTarget(slotId)
+                                    }
+                                }
+                            } else {
+                                onSelectTarget(slotId)
+                            }
+                        },
+                        reservedEndPadding = 0.dp,
+                        compact = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
-        // BOTTOM-LEFT: Enemy HP bars lined up horizontally from left to right (matches Grandia Xtreme bronze style)
-        EnemyBottomRowPanel(
-            battle = battle,
-            selectingTarget = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET,
-            isAreaTarget = pendingIsArea,
-            onEnemyTap = { slotId ->
-                if (showCommands && cmdStep == BattleCmdStep.SELECT_TARGET) {
-                    val cmd = pendingCmd
-                    if (cmd != null) {
-                        if (pendingIsArea || battle.selectedEnemySlotId == slotId) {
-                            onSelectTarget(slotId)
-                            executePending(cmd)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (showCommands && cmdStep == BattleCmdStep.RING) Arrangement.SpaceBetween else Arrangement.End,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        AnimatedVisibility(
+                            visible = showCommands && cmdStep == BattleCmdStep.RING,
+                            enter = scaleIn(spring()) + fadeIn(),
+                            exit = fadeOut(),
+                        ) {
+                            GrandiaXtremeCommandRing(
+                                selectedIndex = ringIndex,
+                                potions = hud.stats.potions,
+                                canAffordAnySp = canAffordAnySp,
+                                canAffordAnyMp = canAffordAnyMp,
+                                enemyCharging = enemyCharging,
+                                queueFlipSeq = ringFlipSeq,
+                                queueFlipDir = ringFlipDir,
+                                onRotateQueue = rotateRingQueue,
+                                onChangeIndex = { ringIndex = it },
+                                onConfirm = ::pickRingOption,
+                                ringScale = ringScale,
+                            )
+                        }
+
+                        GrandiaXtremeIpWheel(
+                            battle = battle,
+                            wheelScale = ipScale,
+                        )
+                    }
+                }
+            } else {
+                // LANDSCAPE / FLOATING WINDOW LAYOUT: classic Grandia Xtreme corners scaled smoothly
+                AnimatedVisibility(
+                    visible = showCommands && cmdStep == BattleCmdStep.RING,
+                    enter = scaleIn(spring()) + fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = metrics.s(12.dp, min = 2.dp), top = metrics.s(18.dp, min = 6.dp)),
+                ) {
+                    GrandiaXtremeCommandRing(
+                        selectedIndex = ringIndex,
+                        potions = hud.stats.potions,
+                        canAffordAnySp = canAffordAnySp,
+                        canAffordAnyMp = canAffordAnyMp,
+                        enemyCharging = enemyCharging,
+                        queueFlipSeq = ringFlipSeq,
+                        queueFlipDir = ringFlipDir,
+                        onRotateQueue = rotateRingQueue,
+                        onChangeIndex = { ringIndex = it },
+                        onConfirm = ::pickRingOption,
+                        ringScale = ringScale,
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showCommands && cmdStep == BattleCmdStep.SKILLS,
+                    enter = scaleIn(spring()) + fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = metrics.s(16.dp, min = 4.dp)),
+                ) {
+                    ExpandableBattleSkillPanel(
+                        stats = hud.stats,
+                        infiniteMpSp = hud.debugInfiniteMpSp,
+                        enemyCharging = enemyCharging,
+                        activeTab = activeSkillTab,
+                        focusedSkillIdx = if (showGamepadHints) focusedSkillIdx else -1,
+                        onChangeTab = {
+                            activeSkillTab = it
+                            focusedSkillIdx = 0
+                        },
+                        onPickSkill = ::pickSkill,
+                        onBack = { cmdStep = BattleCmdStep.RING },
+                        isLinaTurn = isLinaTurn,
+                        linaStats = linaStats,
+                        isRafahTurn = isRafahTurn,
+                        rafahStats = rafahStats,
+                        maxPanelWidthDp = skillMaxW,
+                        maxPanelHeightDp = skillMaxH,
+                        compactPanel = isCompactW,
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET && pendingCmd != null,
+                    enter = scaleIn(spring()) + fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .navigationBarsPadding()
+                        .padding(
+                            bottom = metrics.s(62.dp, min = 40.dp),
+                            end = if (isVeryNarrow) 0.dp else reservedWheelEnd,
+                        ),
+                ) {
+                    TargetSelectionBanner(
+                        actionLabel = pendingLabel,
+                        isArea = pendingIsArea,
+                        targetName = selectedEnemyName,
+                        livingCount = livingEnemies.size,
+                        onConfirm = { pendingCmd?.let(::executePending) },
+                        onCancel = {
+                            cmdStep = if (pendingCmd is PendingBattleCmd.Skill) BattleCmdStep.SKILLS else BattleCmdStep.RING
+                            pendingCmd = null
+                        },
+                    )
+                }
+
+                EnemyBottomRowPanel(
+                    battle = battle,
+                    selectingTarget = showCommands && cmdStep == BattleCmdStep.SELECT_TARGET,
+                    isAreaTarget = pendingIsArea,
+                    onEnemyTap = { slotId ->
+                        if (showCommands && cmdStep == BattleCmdStep.SELECT_TARGET) {
+                            val cmd = pendingCmd
+                            if (cmd != null) {
+                                if (pendingIsArea || battle.selectedEnemySlotId == slotId) {
+                                    onSelectTarget(slotId)
+                                    executePending(cmd)
+                                } else {
+                                    onSelectTarget(slotId)
+                                }
+                            }
                         } else {
                             onSelectTarget(slotId)
                         }
-                    }
-                } else {
-                    onSelectTarget(slotId)
-                }
-            },
-            reservedEndPadding = reservedWheelEnd,
-            compact = isCompactW,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 2.dp),
-        )
+                    },
+                    reservedEndPadding = reservedWheelEnd,
+                    compact = isCompactW,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(bottom = 2.dp),
+                )
 
-        // BOTTOM-RIGHT: Iconic circular Grandia Xtreme IP Gauge Wheel (WAIT blue arc -> COM arm -> ACT orange/red arc)
-        GrandiaXtremeIpWheel(
-            battle = battle,
-            wheelScale = ipScale,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding(),
-        )
+                GrandiaXtremeIpWheel(
+                    battle = battle,
+                    wheelScale = ipScale,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding(),
+                )
+            }
         }
     }
 }
@@ -2618,45 +2948,55 @@ private fun BattleVictoryOverlay(
             }
         }
     }
+    val metrics = LocalGameUiMetrics.current
+    val isSingleCol = metrics.isPortrait || metrics.width < 520.dp
     val isMaxLevel = result.newLevel >= com.example.game.world.RpgCatalog.MAX_HERO_LEVEL || result.xpToNext <= 0
     val xpFraction = if (isMaxLevel) 1f else (result.xp.toFloat() / result.xpToNext.coerceAtLeast(1)).coerceIn(0f, 1f)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.Transparent,
-                        ObsidianVoid.copy(alpha = 0.62f),
-                    ),
-                ),
+                if (isSingleCol) {
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, ObsidianVoid.copy(alpha = 0.70f)),
+                    )
+                } else {
+                    Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.Transparent, ObsidianVoid.copy(alpha = 0.62f)),
+                    )
+                },
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = metrics.padH, vertical = metrics.padV),
     ) {
-        // Optimized compact 2-column landscape results card — fits cleanly with zero scrolling!
         Surface(
-            color = IronDark.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(14.dp),
+            color = IronDark.copy(alpha = 0.93f),
+            shape = RoundedCornerShape(metrics.corner(14.dp)),
             border = androidx.compose.foundation.BorderStroke(
                 width = if (result.leveledUp) 1.5.dp else 1.dp,
                 color = if (result.leveledUp) AmberGlow else AmberGold.copy(alpha = 0.72f),
             ),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .widthIn(min = 380.dp, max = 476.dp)
-                .fillMaxWidth(0.58f),
+            modifier = if (isSingleCol) {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth(0.96f)
+            } else {
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .widthIn(min = 260.dp, max = 476.dp)
+                    .fillMaxWidth(0.58f)
+            },
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // LEFT COLUMN: Title, enemy summary, level-up badge, EXP progress, and action button
+            if (isSingleCol) {
                 Column(
-                    modifier = Modifier.weight(1.0f),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = metrics.s(14.dp, min = 9.dp),
+                            vertical = metrics.s(12.dp, min = 8.dp),
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2666,7 +3006,7 @@ private fun BattleVictoryOverlay(
                         Text(
                             text = "VITÓRIA",
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                letterSpacing = 1.8.sp,
+                                letterSpacing = (1.6f * metrics.fontScale).sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = AmberGlow,
@@ -2674,18 +3014,18 @@ private fun BattleVictoryOverlay(
                         if (result.leveledUp) {
                             Surface(
                                 color = AmberGold.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(metrics.corner(14.dp)),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, AmberGlow),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = metrics.s(7.dp, min = 4.dp), vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Icon(Icons.Default.Star, contentDescription = null, tint = AmberGlow, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Default.Star, contentDescription = null, tint = AmberGlow, modifier = Modifier.size(metrics.s(12.dp, min = 9.dp)))
                                     Text(
                                         text = "NV ${result.oldLevel}→${result.newLevel}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = AmberGlow,
                                     )
                                 }
@@ -2697,138 +3037,257 @@ private fun BattleVictoryOverlay(
                         style = MaterialTheme.typography.labelSmall,
                         color = AshMuted,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-
                     if (result.leveledUp) {
                         Surface(
                             color = AmberGold.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(metrics.corner(6.dp)),
                             border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.50f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 5.dp), vertical = metrics.s(4.dp, min = 2.dp))) {
                                 Text(
                                     text = "NÍVEL SUBIU! +${result.maxHpGained} PV · +${result.mpGained} MP",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = AmberGlow,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 if (result.unlockedSpSkillName != null) {
                                     Text(
                                         text = "Nova SP: ${result.unlockedSpSkillName}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = Color(0xFF72EFDD),
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
                         }
                     }
-
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
+                        VictoryStatChip("Moedas", "+${result.coinsGained}", "Tot ${result.totalCoins}", AmberGlow, Modifier.weight(1f))
+                        VictoryStatChip("EXP", "+${result.xpGained}", "Nv ${result.newLevel}", StealthEmerald, Modifier.weight(1f))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
+                        VictoryStatChip("SP", if (result.leveledUp) "MÁX" else "+${result.spGained}", "Arma", Color(0xFFFFB74D), Modifier.weight(1f))
+                        VictoryStatChip("MP", "+${result.mpGained}", "Magia", Color(0xFF4CC9F0), Modifier.weight(1f))
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("EXP", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = StealthEmerald)
+                            Text("EXP", style = MaterialTheme.typography.labelSmall, color = StealthEmerald)
                             Text(
                                 text = if (isMaxLevel) "NV. MÁX. (99)" else "${result.xp}/${result.xpToNext}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = if (isMaxLevel) AmberGlow else ParchmentWhite,
                             )
                         }
                         StatBar(fraction = xpFraction, fill = StealthEmerald, heightDp = 6)
                     }
-
-                    Button(
-                        onClick = onContinue,
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(10.dp), Color.White, scaleWhenFocused = 1.02f)
-                            .testTag("victory_continue_button"),
-                    ) {
-                        Text(
-                            text = "Concluir",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-                        )
-                    }
-                }
-
-                // RIGHT COLUMN: 2x2 compact stat grid + loot chips
-                Column(
-                    modifier = Modifier.weight(1.05f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VictoryStatChip(
-                            label = "Moedas",
-                            value = "+${result.coinsGained}",
-                            sub = "Tot ${result.totalCoins}",
-                            accent = AmberGlow,
-                            modifier = Modifier.weight(1f),
-                        )
-                        VictoryStatChip(
-                            label = "EXP",
-                            value = "+${result.xpGained}",
-                            sub = "Nv ${result.newLevel}",
-                            accent = StealthEmerald,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VictoryStatChip(
-                            label = "SP",
-                            value = if (result.leveledUp) "MÁX" else "+${result.spGained}",
-                            sub = "Arma",
-                            accent = Color(0xFFFFB74D),
-                            modifier = Modifier.weight(1f),
-                        )
-                        VictoryStatChip(
-                            label = "MP",
-                            value = "+${result.mpGained}",
-                            sub = "Magia",
-                            accent = Color(0xFF4CC9F0),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
                     if (result.dropsGained.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "DROPS",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.9.sp),
-                                color = AshMuted,
-                            )
+                            Text("DROPS", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp), color = AshMuted)
                             result.dropsGained.take(3).forEach { dropName ->
-                                val isKey = dropName.contains("Glândula", ignoreCase = true) ||
-                                    dropName.contains("Coração", ignoreCase = true)
+                                val isKey = dropName.contains("Glândula", ignoreCase = true) || dropName.contains("Coração", ignoreCase = true)
                                 val dropColor = if (isKey) Color(0xFF63F0FF) else ParchmentWhite
                                 Surface(
                                     color = StoneSurfaceHigh.copy(alpha = 0.72f),
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        if (isKey) Color(0xFF63F0FF).copy(alpha = 0.75f) else MistOutline.copy(alpha = 0.45f),
-                                    ),
+                                    shape = RoundedCornerShape(metrics.corner(6.dp)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isKey) Color(0xFF63F0FF).copy(alpha = 0.75f) else MistOutline.copy(alpha = 0.45f)),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 5.dp), vertical = metrics.s(4.dp, min = 2.dp)),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = if (isKey) Icons.Default.AcUnit else Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = dropColor,
-                                            modifier = Modifier.size(13.dp),
-                                        )
+                                        Icon(if (isKey) Icons.Default.AcUnit else Icons.Default.AutoAwesome, contentDescription = null, tint = dropColor, modifier = Modifier.size(metrics.s(13.dp, min = 10.dp)))
+                                        Text(dropName, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isKey) FontWeight.Bold else FontWeight.Normal), color = dropColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = onContinue,
+                        colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
+                        shape = RoundedCornerShape(metrics.corner(10.dp)),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(metrics.buttonHeight)
+                            .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(metrics.corner(10.dp)), Color.White, scaleWhenFocused = 1.02f)
+                            .testTag("victory_continue_button"),
+                    ) {
+                        Text("Concluir", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(16.dp, min = 9.dp),
+                        vertical = metrics.s(12.dp, min = 7.dp),
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(14.dp, min = 7.dp)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1.0f),
+                        verticalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "VITÓRIA",
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    letterSpacing = (1.8f * metrics.fontScale).sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = AmberGlow,
+                            )
+                            if (result.leveledUp) {
+                                Surface(
+                                    color = AmberGold.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(metrics.corner(14.dp)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, AmberGlow),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = metrics.s(7.dp, min = 4.dp), vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(Icons.Default.Star, contentDescription = null, tint = AmberGlow, modifier = Modifier.size(metrics.s(12.dp, min = 9.dp)))
                                         Text(
-                                            text = dropName,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isKey) FontWeight.Bold else FontWeight.Normal),
-                                            color = dropColor,
-                                            maxLines = 1,
+                                            text = "NV ${result.oldLevel}→${result.newLevel}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = AmberGlow,
                                         )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (result.enemyCount > 1) "${result.enemyName} abatidos" else "${result.enemyName} abatido",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AshMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+
+                        if (result.leveledUp) {
+                            Surface(
+                                color = AmberGold.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(metrics.corner(6.dp)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.50f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 5.dp), vertical = metrics.s(4.dp, min = 2.dp))) {
+                                    Text(
+                                        text = "NÍVEL SUBIU! +${result.maxHpGained} PV · +${result.mpGained} MP",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = AmberGlow,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (result.unlockedSpSkillName != null) {
+                                        Text(
+                                            text = "Nova SP: ${result.unlockedSpSkillName}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = Color(0xFF72EFDD),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("EXP", style = MaterialTheme.typography.labelSmall, color = StealthEmerald)
+                                Text(
+                                    text = if (isMaxLevel) "NV. MÁX. (99)" else "${result.xp}/${result.xpToNext}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isMaxLevel) AmberGlow else ParchmentWhite,
+                                )
+                            }
+                            StatBar(fraction = xpFraction, fill = StealthEmerald, heightDp = 6)
+                        }
+
+                        Button(
+                            onClick = onContinue,
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(metrics.buttonHeight)
+                                .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(metrics.corner(10.dp)), Color.White, scaleWhenFocused = 1.02f)
+                                .testTag("victory_continue_button"),
+                        ) {
+                            Text(
+                                text = "Concluir",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1.05f),
+                        verticalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp))) {
+                            VictoryStatChip("Moedas", "+${result.coinsGained}", "Tot ${result.totalCoins}", AmberGlow, Modifier.weight(1f))
+                            VictoryStatChip("EXP", "+${result.xpGained}", "Nv ${result.newLevel}", StealthEmerald, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp))) {
+                            VictoryStatChip("SP", if (result.leveledUp) "MÁX" else "+${result.spGained}", "Arma", Color(0xFFFFB74D), Modifier.weight(1f))
+                            VictoryStatChip("MP", "+${result.mpGained}", "Magia", Color(0xFF4CC9F0), Modifier.weight(1f))
+                        }
+
+                        if (result.dropsGained.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "DROPS",
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.9.sp),
+                                    color = AshMuted,
+                                )
+                                result.dropsGained.take(3).forEach { dropName ->
+                                    val isKey = dropName.contains("Glândula", ignoreCase = true) ||
+                                        dropName.contains("Coração", ignoreCase = true)
+                                    val dropColor = if (isKey) Color(0xFF63F0FF) else ParchmentWhite
+                                    Surface(
+                                        color = StoneSurfaceHigh.copy(alpha = 0.72f),
+                                        shape = RoundedCornerShape(metrics.corner(6.dp)),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            if (isKey) Color(0xFF63F0FF).copy(alpha = 0.75f) else MistOutline.copy(alpha = 0.45f),
+                                        ),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 4.dp), vertical = metrics.s(4.dp, min = 2.dp)),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isKey) Icons.Default.AcUnit else Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = dropColor,
+                                                modifier = Modifier.size(metrics.s(13.dp, min = 10.dp)),
+                                            )
+                                            Text(
+                                                text = dropName,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isKey) FontWeight.Bold else FontWeight.Normal),
+                                                color = dropColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2848,18 +3307,19 @@ private fun VictoryStatChip(
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = BarkSurface.copy(alpha = 0.85f),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(metrics.corner(8.dp)),
         border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.40f)),
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+        Column(modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 4.dp), vertical = metrics.s(5.dp, min = 3.dp))) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = AshMuted)
-                Text(text = sub, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = ParchmentWhite.copy(alpha = 0.65f), maxLines = 1)
+                Text(text = label, style = MaterialTheme.typography.labelSmall, color = AshMuted, maxLines = 1)
+                Text(text = sub, style = MaterialTheme.typography.labelSmall, color = ParchmentWhite.copy(alpha = 0.65f), maxLines = 1)
             }
-            Text(text = value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent)
+            Text(text = value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent, maxLines = 1)
         }
     }
 }
@@ -2879,23 +3339,27 @@ private fun EndOverlay(
             if (ev == GamepadNavEvent.CONFIRM || ev == GamepadNavEvent.START) onRestart()
         }
     }
+    val metrics = LocalGameUiMetrics.current
     val accent = if (victory) StealthEmerald else BloodBright
     Box(
-        modifier = Modifier.fillMaxSize().background(ObsidianVoid.copy(alpha = 0.72f)).padding(24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianVoid.copy(alpha = 0.72f))
+            .padding(metrics.s(24.dp, min = 10.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             color = BarkSurface,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(metrics.corner(14.dp)),
             border = androidx.compose.foundation.BorderStroke(1.dp, accent),
             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
+                    .padding(metrics.s(20.dp, min = 12.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
             ) {
                 Text(
                     text = stringResource(if (victory) R.string.lab_victory else R.string.battle_defeat),
@@ -2914,13 +3378,13 @@ private fun EndOverlay(
                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
-                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
+                        .height(metrics.buttonHeight)
+                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(metrics.buttonHeight / 2f), Color.White, scaleWhenFocused = 1.02f)
                         .testTag("end_restart_button"),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.btn_restart).uppercase())
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                    Spacer(modifier = Modifier.width(metrics.s(8.dp, min = 4.dp)))
+                    Text(stringResource(R.string.btn_restart).uppercase(), maxLines = 1)
                 }
             }
         }
@@ -2929,18 +3393,19 @@ private fun EndOverlay(
 
 @Composable
 private fun ControlBadge(icon: ImageVector, label: String, active: Boolean) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = if (active) AmberGold.copy(alpha = 0.24f) else IronDark.copy(alpha = 0.62f),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(metrics.corner(16.dp)),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (active) AmberGold else MistOutline.copy(alpha = 0.55f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 5.dp), vertical = metrics.s(4.dp, min = 2.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = if (active) AmberGlow else AshMuted, modifier = Modifier.size(12.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) AmberGlow else AshMuted)
+            Icon(icon, contentDescription = null, tint = if (active) AmberGlow else AshMuted, modifier = Modifier.size(metrics.s(12.dp, min = 9.dp)))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) AmberGlow else AshMuted, maxLines = 1)
         }
     }
 }
@@ -2961,12 +3426,10 @@ private fun OpeningStoryOverlay(
             }
         }
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isShortH = maxHeight < 420.dp
-        val isCompactW = maxWidth < 520.dp
-        val barH = if (isShortH) 20.dp else 34.dp
-        val bottomBarH = if (isShortH) 24.dp else 44.dp
-        // Subtle cinema bars top & bottom
+    val metrics = LocalGameUiMetrics.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        val barH = (metrics.height * 0.055f).coerceIn(10.dp, 32.dp)
+        val bottomBarH = (metrics.height * 0.068f).coerceIn(12.dp, 40.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2982,78 +3445,88 @@ private fun OpeningStoryOverlay(
                 .background(ObsidianVoid.copy(alpha = 0.90f)),
         )
 
-        // Top row keeps story caption and skip button cleanly separated even in narrow pop-up windows
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = if (isCompactW) 10.dp else 18.dp, vertical = if (isShortH) 6.dp else 10.dp),
+                .padding(horizontal = metrics.padH, vertical = metrics.padV),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (hud.storyCaptionText.isNotEmpty()) {
                 Surface(
                     color = ObsidianVoid.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(metrics.corner(10.dp)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f)),
-                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = metrics.gap),
                 ) {
                     Text(
                         text = hud.storyCaptionText.uppercase(),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = if (isCompactW) 1.sp else 2.sp,
+                            letterSpacing = (1.6f * metrics.fontScale).sp,
                         ),
                         color = AmberGlow,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = if (isCompactW) 9.dp else 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(
+                            horizontal = metrics.s(12.dp, min = 6.dp),
+                            vertical = metrics.s(6.dp, min = 3.dp),
+                        ),
                     )
                 }
             } else {
                 Spacer(modifier = Modifier.width(1.dp))
             }
 
-            // Skip button in top-right (minimum 48dp touch target)
             Surface(
                 onClick = onSkip,
                 color = ObsidianVoid.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(metrics.buttonHeight / 2f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MistOutline.copy(alpha = 0.65f)),
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = metrics.buttonHeight)
                     .testTag("skip_opening_button"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(14.dp, min = 8.dp),
+                        vertical = metrics.s(8.dp, min = 3.dp),
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Pular", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite)
-                    Icon(Icons.Default.SkipNext, contentDescription = "Pular introdução", tint = AmberGlow, modifier = Modifier.size(18.dp))
+                    Text("Pular", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite, maxLines = 1)
+                    Icon(Icons.Default.SkipNext, contentDescription = "Pular introdução", tint = AmberGlow, modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
                 }
             }
         }
 
         if (hud.storySubtitleText.isNotEmpty()) {
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.74f),
-                shape = RoundedCornerShape(12.dp),
+                color = ObsidianVoid.copy(alpha = 0.76f),
+                shape = RoundedCornerShape(metrics.corner(12.dp)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = if (isCompactW) 12.dp else 28.dp, vertical = if (isShortH) 10.dp else 18.dp),
+                    .padding(horizontal = metrics.s(24.dp, min = 10.dp), vertical = metrics.s(16.dp, min = 8.dp))
+                    .heightIn(max = metrics.height * 0.32f),
             ) {
                 Text(
                     text = hud.storySubtitleText,
-                    style = (if (isCompactW || isShortH) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium).copy(
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 0.4.sp,
+                        letterSpacing = (0.4f * metrics.fontScale).sp,
                     ),
                     color = ParchmentWhite,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = if (isCompactW) 12.dp else 18.dp, vertical = if (isShortH) 7.dp else 10.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = metrics.s(18.dp, min = 9.dp),
+                            vertical = metrics.s(10.dp, min = 5.dp),
+                        ),
                 )
             }
         }
@@ -3080,12 +3553,10 @@ private fun CutsceneOverlay(
             }
         }
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isShortH = maxHeight < 420.dp
-        val isNarrowW = maxWidth < 500.dp
-        val barH = if (isShortH) 18.dp else 34.dp
-        val bottomBarH = if (isShortH) 22.dp else 38.dp
-        // Subtle cinematic letterbox bars top & bottom
+    val metrics = LocalGameUiMetrics.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        val barH = (metrics.height * 0.05f).coerceIn(8.dp, 30.dp)
+        val bottomBarH = (metrics.height * 0.06f).coerceIn(10.dp, 34.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3101,7 +3572,6 @@ private fun CutsceneOverlay(
                 .background(ObsidianVoid.copy(alpha = 0.88f)),
         )
 
-        // Whispered lines as the Old Man disappears ("Boa sorte, rapaz. Você vai precisar.")
         AnimatedVisibility(
             visible = hud.dialogueText.isNotEmpty(),
             enter = fadeIn(),
@@ -3109,76 +3579,97 @@ private fun CutsceneOverlay(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = if (isNarrowW) 12.dp else 28.dp, vertical = if (isShortH) 16.dp else 40.dp),
+                .padding(
+                    horizontal = metrics.s(22.dp, min = 8.dp),
+                    vertical = metrics.s(28.dp, min = 10.dp),
+                ),
         ) {
             if (hud.dialogueSubtle) {
                 Text(
                     text = hud.dialogueText,
-                    style = (if (isNarrowW || isShortH) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium).copy(
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 0.9.sp,
+                        letterSpacing = (0.9f * metrics.fontScale).sp,
                     ),
                     color = ParchmentWhite.copy(alpha = 0.82f),
                     textAlign = TextAlign.Center,
                 )
             } else {
                 val canDismiss = hud.dialogueCanDismiss
+                val stackDialogue = metrics.isPortrait || metrics.isCompactW
                 Surface(
-                    color = IronDark.copy(alpha = 0.90f),
-                    shape = RoundedCornerShape(12.dp),
+                    color = IronDark.copy(alpha = 0.91f),
+                    shape = RoundedCornerShape(metrics.corner(12.dp)),
                     border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .widthIn(max = 580.dp)
+                        .widthIn(max = if (metrics.isPortrait) 460.dp else 560.dp)
+                        .heightIn(max = metrics.height * 0.36f)
                         .fillMaxWidth()
                         .let { base ->
                             if (canDismiss) base.clickable(onClick = onDismissDialogue) else base
                         },
                 ) {
-                    if (isNarrowW) {
+                    if (stackDialogue) {
                         Column(
                             modifier = Modifier
                                 .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(
+                                    horizontal = metrics.s(14.dp, min = 9.dp),
+                                    vertical = metrics.s(11.dp, min = 7.dp),
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
                         ) {
                             if (hud.dialogueSpeaker.isNotEmpty()) {
                                 Text(
                                     text = hud.dialogueSpeaker.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.0.sp),
+                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = (1.0f * metrics.fontScale).sp),
                                     color = AmberGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Text(
                                 text = hud.dialogueText,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = ParchmentWhite,
                             )
                             if (canDismiss) {
                                 Button(
                                     onClick = onDismissDialogue,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = metrics.s(16.dp, min = 10.dp),
+                                        vertical = 4.dp,
+                                    ),
                                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
                                     modifier = Modifier
                                         .align(Alignment.End)
-                                        .height(48.dp)
-                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
+                                        .height(metrics.buttonHeight)
+                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(metrics.buttonHeight / 2f), Color.White, scaleWhenFocused = 1.02f)
                                         .testTag("dialogue_continue_button"),
                                 ) {
-                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold)
+                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
                     } else {
                         Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = if (isShortH) 10.dp else 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    horizontal = metrics.s(18.dp, min = 10.dp),
+                                    vertical = metrics.s(12.dp, min = 7.dp),
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(14.dp, min = 8.dp)),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp))) {
                                 if (hud.dialogueSpeaker.isNotEmpty()) {
                                     Text(
                                         text = hud.dialogueSpeaker.uppercase(),
-                                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.0.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = (1.0f * metrics.fontScale).sp),
                                         color = AmberGold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 Text(
@@ -3190,13 +3681,17 @@ private fun CutsceneOverlay(
                             if (canDismiss) {
                                 Button(
                                     onClick = onDismissDialogue,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = metrics.s(16.dp, min = 10.dp),
+                                        vertical = 4.dp,
+                                    ),
                                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
                                     modifier = Modifier
-                                        .height(48.dp)
-                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(24.dp), Color.White, scaleWhenFocused = 1.02f)
+                                        .height(metrics.buttonHeight)
+                                        .gamepadFocusHighlight(showGamepadHints, RoundedCornerShape(metrics.buttonHeight / 2f), Color.White, scaleWhenFocused = 1.02f)
                                         .testTag("dialogue_continue_button"),
                                 ) {
-                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold)
+                                    Text(if (hud.dialogueHasMore) "Próximo" else "Fechar", fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
@@ -3204,6 +3699,5 @@ private fun CutsceneOverlay(
                 }
             }
         }
-
     }
 }

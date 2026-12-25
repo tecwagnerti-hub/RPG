@@ -200,12 +200,14 @@ internal fun GrandiaXtremePartyStrip(
     val linaAlpha by animateFloatAsState(if ((isHeroActive || isRafahActive) && !isLinaActive) 0.58f else 1.0f, label = "lina_plate_alpha")
     val rafahAlpha by animateFloatAsState(if ((isHeroActive || isLinaActive) && !isRafahActive) 0.58f else 1.0f, label = "rafah_plate_alpha")
 
-    val gapDp = if (compact) 4.dp else 8.dp
+    val metrics = LocalGameUiMetrics.current
+    val s = metrics.uiScale
+    val gapDp = metrics.s(if (compact) 4.dp else 8.dp, min = 2.dp)
     val partyCount = 1 + (if (showLina) 1 else 0) + (if (showRafah) 1 else 0)
     val totalGap = gapDp * (partyCount - 1).coerceAtLeast(0)
-    val perPlateMax = ((availableWidthDp - totalGap) / partyCount).coerceAtLeast(86.dp)
-    val heroPlateW = minOf(192.dp, perPlateMax)
-    val allyPlateW = minOf(188.dp, perPlateMax)
+    val perPlateMax = ((availableWidthDp - totalGap) / partyCount).coerceAtLeast(52.dp)
+    val heroPlateW = minOf((192f * s).coerceIn(52f, 206f).dp, perPlateMax)
+    val allyPlateW = minOf((188f * s).coerceIn(52f, 202f).dp, perPlateMax)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(gapDp),
@@ -349,10 +351,20 @@ private fun GrandiaPartyMemberPlate(
     testTag: String,
     portrait: @Composable () -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
+    val s = metrics.uiScale.coerceIn(0.48f, 1.08f)
+    val fs = metrics.fontScale.coerceIn(0.56f, 1.06f)
     val hpFrac = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
     val spFrac = (sp.toFloat() / maxSp.coerceAtLeast(1)).coerceIn(0f, 1f)
     val mpFrac = (mp.toFloat() / maxMp.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val plateShape = CutCornerShape(topStart = 2.dp, topEnd = 8.dp, bottomEnd = 2.dp, bottomStart = 8.dp)
+    val plateShape = CutCornerShape(topStart = 2.dp * s, topEnd = 8.dp * s, bottomEnd = 2.dp * s, bottomStart = 8.dp * s)
+    val plateH = ((if (compact) 52f else 60f) * s).coerceIn(32f, 64f).dp
+    val ultraNarrowPlate = widthDp < 106.dp
+    val portraitSz = ((if (compact) 36f else 50f) * s).coerceIn(22f, 52f).dp
+    val labelW = if (ultraNarrowPlate) (12f * s).coerceIn(10f, 14f).dp else (14f * s).coerceIn(11f, 16f).dp
+    val numW = if (ultraNarrowPlate) (20f * s).coerceIn(16f, 24f).dp else (27f * s).coerceIn(18f, 30f).dp
+    val rowH = ((if (compact) 9.5f else 10.5f) * s).coerceIn(6.5f, 12f).dp
+    val barH = (6.0f * s).coerceIn(3.5f, 7f).dp
 
     val (hpFillStart, hpFillEnd) = when {
         hpFrac <= 0.30f -> Color(0xFFB81E2B) to Color(0xFFFF5E6C)
@@ -372,7 +384,7 @@ private fun GrandiaPartyMemberPlate(
         Box(
             modifier = Modifier
                 .width(widthDp)
-                .height(if (compact) 52.dp else 60.dp)
+                .height(plateH)
                 .clip(plateShape)
                 .background(
                     Brush.verticalGradient(
@@ -380,7 +392,7 @@ private fun GrandiaPartyMemberPlate(
                         else listOf(GrandiaGoldBright, GrandiaGoldMid, GrandiaGoldDark),
                     ),
                 )
-                .padding(if (isActive) 2.dp else 1.8.dp)
+                .padding((if (isActive) 2.dp else 1.6.dp) * s.coerceAtLeast(0.65f))
                 .clip(plateShape)
                 .background(
                     Brush.verticalGradient(if (isActive) activeBgColors else idleBgColors),
@@ -389,44 +401,51 @@ private fun GrandiaPartyMemberPlate(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = if (compact) 2.dp else 2.5.dp, end = if (compact) 3.5.dp else 5.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(
+                        start = (if (compact) 2f else 2.5f).dp * s,
+                        end = (if (compact) 3f else 5f).dp * s,
+                        top = 1.5.dp * s,
+                        bottom = 1.5.dp * s,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (compact) 3.5.dp else 5.dp),
+                horizontalArrangement = Arrangement.spacedBy((if (compact) 3f else 5f).dp * s),
             ) {
-                // Framed square portrait with embedded level ribbon (uses 0 extra layout space)
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 36.dp else 50.dp)
-                        .border(1.3.dp, portraitBorderColor, RoundedCornerShape(3.dp))
-                        .clip(RoundedCornerShape(3.dp)),
-                ) {
-                    portrait()
+                // Framed square portrait with embedded level ribbon
+                if (widthDp >= 78.dp) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(13.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color(0xE8070A10)),
-                                ),
-                            ),
-                        contentAlignment = Alignment.BottomCenter,
+                            .size(portraitSz)
+                            .border(1.2.dp * s.coerceAtLeast(0.7f), portraitBorderColor, RoundedCornerShape(3.dp * s))
+                            .clip(RoundedCornerShape(3.dp * s)),
                     ) {
-                        Text(
-                            text = "Nv.$level",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 7.8.sp,
-                                lineHeight = 8.sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                                letterSpacing = 0.2.sp,
-                            ),
-                            color = Color(0xFFFFE59E),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(bottom = 1.dp),
-                        )
+                        portrait()
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height((13f * s).coerceIn(8f, 14f).dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color(0xE8070A10)),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Text(
+                                text = "Nv.$level",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (7.8f * fs).coerceIn(5.5f, 8.5f).sp,
+                                    lineHeight = (8.2f * fs).coerceIn(6f, 9f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                    letterSpacing = 0.1.sp,
+                                ),
+                                color = Color(0xFFFFE59E),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(bottom = 0.5.dp),
+                            )
+                        }
                     }
                 }
 
@@ -437,22 +456,21 @@ private fun GrandiaPartyMemberPlate(
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Row 1: Name on left + dedicated buff lane on right
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(13.dp),
+                            .height((13f * s).coerceIn(8f, 14f).dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = name,
+                            text = if (widthDp < 78.dp) "$name $level" else name,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                lineHeight = 10.sp,
+                                fontSize = (10f * fs).coerceIn(6.5f, 10.5f).sp,
+                                lineHeight = (10.5f * fs).coerceIn(7f, 11f).sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontStyle = FontStyle.Italic,
-                                letterSpacing = 0.2.sp,
+                                letterSpacing = 0.1.sp,
                             ),
                             color = if (hp <= 0) AshMuted else nameColor,
                             maxLines = 1,
@@ -460,45 +478,42 @@ private fun GrandiaPartyMemberPlate(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (buffs.anyActive) {
+                        if (buffs.anyActive && !ultraNarrowPlate) {
                             BattleCompactBuffRow(buffs = buffs)
                         }
                     }
 
-                    // Row 2: HP bar + numeric value
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(11.dp),
+                        modifier = Modifier.fillMaxWidth().height(rowH),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = "HP",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 7.5.sp,
-                                lineHeight = 8.sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                            ),
-                            color = GrandiaHpLabel,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.width(14.dp),
-                        )
+                        if (!ultraNarrowPlate) {
+                            Text(
+                                text = "HP",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (7.5f * fs).coerceIn(5.2f, 8f).sp,
+                                    lineHeight = (8f * fs).coerceIn(5.8f, 8.5f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                ),
+                                color = GrandiaHpLabel,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(labelW),
+                            )
+                        }
                         GrandiaStatGauge(
                             fraction = hpFrac,
                             fillStart = hpFillStart,
                             fillEnd = hpFillEnd,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(6.5.dp),
+                            modifier = Modifier.weight(1f).height(barH),
                         )
                         Text(
                             text = "$hp",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
-                                lineHeight = 9.5.sp,
+                                fontSize = (9.5f * fs).coerceIn(6f, 10f).sp,
+                                lineHeight = (9.8f * fs).coerceIn(6.5f, 10.5f).sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontStyle = FontStyle.Italic,
                             ),
@@ -510,122 +525,115 @@ private fun GrandiaPartyMemberPlate(
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.width(27.dp),
+                            modifier = Modifier.width(numW),
                         )
                     }
 
-                    // Row 3: Segmented green SP bar + numeric value
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(rowH),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = "SP",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 7.5.sp,
-                                lineHeight = 8.sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                            ),
-                            color = GrandiaSpLabel,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.width(14.dp),
-                        )
+                        if (!ultraNarrowPlate) {
+                            Text(
+                                text = "SP",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (7.5f * fs).coerceIn(5.2f, 8f).sp,
+                                    lineHeight = (8f * fs).coerceIn(5.8f, 8.5f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                ),
+                                color = GrandiaSpLabel,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(labelW),
+                            )
+                        }
                         GrandiaSegmentedBar(
                             fraction = if (infiniteResources) 1f else spFrac,
                             segments = 4,
                             fillStart = Color(0xFF28C63D),
                             fillEnd = Color(0xFF8CFF60),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(5.8.dp),
+                            modifier = Modifier.weight(1f).height(barH * 0.9f),
                         )
                         Text(
                             text = if (infiniteResources) "∞" else "$sp",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.4.sp,
-                                lineHeight = 8.5.sp,
+                                fontSize = (8.4f * fs).coerceIn(5.8f, 9f).sp,
+                                lineHeight = (8.6f * fs).coerceIn(6f, 9.2f).sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = Color(0xFF9BFF78),
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.width(27.dp),
+                            modifier = Modifier.width(numW),
                         )
                     }
 
-                    // Row 4: Blue-cyan MP bar + numeric value
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(rowH),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(
-                            text = "MP",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 7.5.sp,
-                                lineHeight = 8.sp,
-                                fontWeight = FontWeight.Black,
-                                fontStyle = FontStyle.Italic,
-                            ),
-                            color = Color(0xFF69C9FF),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.width(14.dp),
-                        )
+                        if (!ultraNarrowPlate) {
+                            Text(
+                                text = "MP",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (7.5f * fs).coerceIn(5.2f, 8f).sp,
+                                    lineHeight = (8f * fs).coerceIn(5.8f, 8.5f).sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontStyle = FontStyle.Italic,
+                                ),
+                                color = Color(0xFF69C9FF),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.width(labelW),
+                            )
+                        }
                         GrandiaStatGauge(
                             fraction = if (infiniteResources) 1f else mpFrac,
                             fillStart = Color(0xFF236BFF),
                             fillEnd = Color(0xFF6BE2FF),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(5.8.dp),
+                            modifier = Modifier.weight(1f).height(barH * 0.9f),
                         )
                         Text(
                             text = if (infiniteResources) "∞" else "$mp",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.4.sp,
-                                lineHeight = 8.5.sp,
+                                fontSize = (8.4f * fs).coerceIn(5.8f, 9f).sp,
+                                lineHeight = (8.6f * fs).coerceIn(6f, 9.2f).sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = Color(0xFF7CD8FF),
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.width(27.dp),
+                            modifier = Modifier.width(numW),
                         )
                     }
                 }
             }
         }
 
-        // Active COM / ATACANDO stamp floating at top-left edge
         if (isActive) {
             Surface(
                 color = stampColor.copy(alpha = 0.96f),
                 shape = CutCornerShape(2.dp),
-                border = BorderStroke(1.3.dp, stampBorderColor),
-                modifier = Modifier.offset(x = (-2).dp, y = (-8).dp),
+                border = BorderStroke(1.dp, stampBorderColor),
+                modifier = Modifier.offset(x = (-1).dp, y = (-6).dp * s),
             ) {
                 Text(
-                    text = if (isAttacking) "ATACANDO" else "COM",
+                    text = if (isAttacking) "ATQ" else "COM",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 8.6.sp,
+                        fontSize = (8.2f * fs).coerceIn(5.8f, 9f).sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 0.6.sp,
+                        letterSpacing = 0.4.sp,
                     ),
                     color = stampTextColor,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp * s.coerceAtLeast(0.65f), vertical = 1.dp),
                 )
             }
         }
@@ -765,44 +773,49 @@ internal fun CompactTopRightBattleControls(
     onToggleAuto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
             onClick = onToggleAuto,
             color = if (autoActive) Color(0xFF0E2B20).copy(alpha = 0.88f) else IronDark.copy(alpha = 0.68f),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(metrics.corner(12.dp)),
             border = BorderStroke(
                 width = 1.dp,
                 color = if (autoActive) StealthEmerald.copy(alpha = 0.85f) else GrandiaGoldMid.copy(alpha = 0.45f),
             ),
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = metrics.buttonHeight)
                 .testTag("battle_auto_button")
                 .semantics {
                     contentDescription = if (autoActive) "Desativar batalha automática" else "Ativar batalha automática"
                 },
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(
+                    horizontal = metrics.s(10.dp, min = 6.dp),
+                    vertical = metrics.s(6.dp, min = 3.dp),
+                ),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(metrics.s(7.dp, min = 5.dp))
                         .clip(CircleShape)
                         .background(if (autoActive) StealthEmerald else AshMuted.copy(alpha = 0.45f)),
                 )
                 Text(
                     text = "Auto",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
+                        fontSize = metrics.sp(10.5f, min = 7.5f, max = 11.5f),
                         fontWeight = if (autoActive) FontWeight.Bold else FontWeight.Medium,
                     ),
                     color = if (autoActive) StealthEmerald else ParchmentWhite.copy(alpha = 0.85f),
+                    maxLines = 1,
                 )
             }
         }
@@ -822,7 +835,7 @@ internal fun GrandiaXtremeIpWheel(
     modifier: Modifier = Modifier,
     wheelScale: Float = 1f,
 ) {
-    val s = wheelScale.coerceIn(0.68f, 1.05f)
+    val s = wheelScale.coerceIn(0.44f, 1.05f)
     val boxW = 168.dp * s
     val boxH = 152.dp * s
     val wheelDp = 148.dp * s
@@ -896,7 +909,7 @@ internal fun GrandiaXtremeIpWheel(
             // Blue segmented WAIT arc
             val waitTopLeft = Offset(c.x - trackR, c.y - trackR)
             val waitArcSize = Size(trackR * 2f, trackR * 2f)
-            val arcStroke = 12.dp.toPx()
+            val arcStroke = (12.dp * s).toPx()
 
             drawArc(
                 color = GrandiaWaitBlueDark.copy(alpha = 0.92f * freezeAlpha),
@@ -960,77 +973,79 @@ internal fun GrandiaXtremeIpWheel(
                 ),
                 radius = outerR,
                 center = c,
-                style = Stroke(width = 3.5.dp.toPx()),
+                style = Stroke(width = (3.5.dp * s).toPx()),
             )
             drawCircle(
                 color = GrandiaMetalLight.copy(alpha = 0.72f),
                 radius = innerGlassR,
                 center = c,
-                style = Stroke(width = 1.8.dp.toPx()),
+                style = Stroke(width = (1.8.dp * s).toPx()),
             )
 
             // Extended metallic pointer arm at COM (~130°)
             val comRad = comDeg * PI / 180.0
-            val armEnd = Offset(c.x + (cos(comRad) * (outerR + 12.dp.toPx())).toFloat(), c.y + (sin(comRad) * (outerR + 12.dp.toPx())).toFloat())
-            drawLine(GrandiaMetalDark, c, armEnd, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
-            drawLine(GrandiaMetalLight, c, armEnd, strokeWidth = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            val armEnd = Offset(c.x + (cos(comRad) * (outerR + (12.dp * s).toPx())).toFloat(), c.y + (sin(comRad) * (outerR + (12.dp * s).toPx())).toFloat())
+            drawLine(GrandiaMetalDark, c, armEnd, strokeWidth = (5.dp * s).toPx(), cap = StrokeCap.Round)
+            drawLine(GrandiaMetalLight, c, armEnd, strokeWidth = (2.4.dp * s).toPx(), cap = StrokeCap.Round)
 
             // Center glowing emerald jewel hub
-            drawCircle(color = GrandiaMetalDark, radius = 9.dp.toPx(), center = c)
+            drawCircle(color = GrandiaMetalDark, radius = (9.dp * s).toPx(), center = c)
             drawCircle(
                 brush = Brush.radialGradient(
                     listOf(Color(0xFFB7FFCB), Color(0xFF28DB5C), Color(0xFF0E6C32)),
                     center = Offset(c.x - 1.5f, c.y - 1.5f),
-                    radius = 7.dp.toPx(),
+                    radius = (7.dp * s).toPx(),
                 ),
-                radius = 6.5.dp.toPx(),
+                radius = (6.5.dp * s).toPx(),
                 center = c,
             )
-            drawCircle(color = GrandiaMetalLight, radius = 9.dp.toPx(), center = c, style = Stroke(width = 1.2.dp.toPx()))
+            drawCircle(color = GrandiaMetalLight, radius = (9.dp * s).toPx(), center = c, style = Stroke(width = (1.2.dp * s).toPx()))
         }
 
         // Bold ACT plaque anchored top-left of wheel
         val anyEnemyCharging = battle.enemies.any { it.alive && it.ip.inActZone } || battle.enemyIp.inActZone
         Surface(
             color = if (anyEnemyCharging) Color(0xFF7D0E0E) else Color(0xFF1F2730),
-            shape = CutCornerShape(topStart = 2.dp, bottomEnd = 6.dp),
-            border = BorderStroke(1.3.dp, if (anyEnemyCharging) BloodBright else GrandiaMetalLight),
+            shape = CutCornerShape(topStart = 2.dp * s, bottomEnd = 6.dp * s),
+            border = BorderStroke(1.2.dp * s.coerceAtLeast(0.7f), if (anyEnemyCharging) BloodBright else GrandiaMetalLight),
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = 6.dp, y = 10.dp),
+                .offset(x = 6.dp * s, y = 10.dp * s),
         ) {
             Text(
                 text = if (battle.isTimelineFrozen) "HOLD" else "ACT",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
+                    fontSize = (10f * s).coerceIn(6.5f, 10.5f).sp,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = (0.6f * s).sp,
                 ),
                 color = if (anyEnemyCharging) Color(0xFFFFD8D8) else GrandiaActRed,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp * s.coerceAtLeast(0.6f), vertical = 2.dp * s.coerceAtLeast(0.6f)),
             )
         }
 
         // Bold COM plaque anchored bottom-left of wheel (at end of metallic arm)
         Surface(
             color = Color(0xFF102B52),
-            shape = CutCornerShape(topEnd = 5.dp, bottomStart = 2.dp),
-            border = BorderStroke(1.3.dp, GrandiaMetalLight),
+            shape = CutCornerShape(topEnd = 5.dp * s, bottomStart = 2.dp * s),
+            border = BorderStroke(1.2.dp * s.coerceAtLeast(0.7f), GrandiaMetalLight),
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .offset(x = 0.dp, y = (-4).dp),
+                .offset(x = 0.dp, y = (-4).dp * s),
         ) {
             Text(
                 text = "COM",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = (9.5f * s).coerceIn(6.2f, 10f).sp,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = (0.6f * s).sp,
                 ),
                 color = Color(0xFF8BE4FF),
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp * s.coerceAtLeast(0.6f), vertical = 2.dp * s.coerceAtLeast(0.6f)),
             )
         }
 
@@ -1149,7 +1164,7 @@ internal fun GrandiaXtremeCommandRing(
     modifier: Modifier = Modifier,
     ringScale: Float = 1f,
 ) {
-    val ringS = ringScale.coerceIn(0.68f, 1.02f)
+    val ringS = ringScale.coerceIn(0.44f, 1.02f)
     val options = BattleCarouselOption.entries
     val count = options.size
     var dragAccumX by remember { mutableFloatStateOf(0f) }
@@ -1265,43 +1280,41 @@ internal fun GrandiaXtremeCommandRing(
                 ),
                 topLeft = Offset(cx - rx, cy - ry),
                 size = Size(rx * 2f, ry * 2f),
-                style = Stroke(width = 6.dp.toPx()),
+                style = Stroke(width = (6.dp * ringS).toPx()),
             )
             drawOval(
                 color = Color(0xFFBDF0FF).copy(alpha = 0.72f),
                 topLeft = Offset(cx - rx, cy - ry),
                 size = Size(rx * 2f, ry * 2f),
-                style = Stroke(width = 1.6.dp.toPx()),
+                style = Stroke(width = (1.6.dp * ringS).toPx()),
             )
 
             // Chrome angular pointer bracket curving from front icon inward toward the action ribbon
             val bracketPath = Path().apply {
-                moveTo(cx + rx + 11.dp.toPx(), cy - 28.dp.toPx())
-                lineTo(cx + rx + 26.dp.toPx(), cy - 16.dp.toPx())
-                lineTo(cx + rx + 26.dp.toPx(), cy + 16.dp.toPx())
-                lineTo(cx + rx + 11.dp.toPx(), cy + 28.dp.toPx())
+                moveTo(cx + rx + (11.dp * ringS).toPx(), cy - (28.dp * ringS).toPx())
+                lineTo(cx + rx + (26.dp * ringS).toPx(), cy - (16.dp * ringS).toPx())
+                lineTo(cx + rx + (26.dp * ringS).toPx(), cy + (16.dp * ringS).toPx())
+                lineTo(cx + rx + (11.dp * ringS).toPx(), cy + (28.dp * ringS).toPx())
             }
-            drawPath(bracketPath, GrandiaMetalDark.copy(alpha = 0.9f), style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(bracketPath, GrandiaMetalLight.copy(alpha = 0.95f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(bracketPath, GrandiaMetalDark.copy(alpha = 0.9f), style = Stroke(width = (5.dp * ringS).toPx(), cap = StrokeCap.Round))
+            drawPath(bracketPath, GrandiaMetalLight.copy(alpha = 0.95f), style = Stroke(width = (2.dp * ringS).toPx(), cap = StrokeCap.Round))
 
             // Classic Grandia golden yellow triangle pointer on the outer edge of the active emblem
             val tri = Path().apply {
-                moveTo(cx + rx - 48.dp.toPx(), cy - 8.dp.toPx())
-                lineTo(cx + rx - 33.dp.toPx(), cy)
-                lineTo(cx + rx - 48.dp.toPx(), cy + 8.dp.toPx())
+                moveTo(cx + rx - (48.dp * ringS).toPx(), cy - (8.dp * ringS).toPx())
+                lineTo(cx + rx - (33.dp * ringS).toPx(), cy)
+                lineTo(cx + rx - (48.dp * ringS).toPx(), cy + (8.dp * ringS).toPx())
                 close()
             }
             drawPath(tri, Color(0xFFFFE53B))
-            drawPath(tri, Color(0xFF7D3200), style = Stroke(width = 1.2.dp.toPx()))
+            drawPath(tri, Color(0xFF7D3200), style = Stroke(width = (1.2.dp * ringS).toPx()))
 
-            // Subtle directional rotation chevrons hinting Left/Right queue rotation
-            val chevronAlpha = 0.58f
             val backTri = Path().apply {
-                moveTo(cx - rx - 4.dp.toPx(), cy - 5.dp.toPx())
-                lineTo(cx - rx - 10.dp.toPx(), cy)
-                lineTo(cx - rx - 4.dp.toPx(), cy + 5.dp.toPx())
+                moveTo(cx - rx - (4.dp * ringS).toPx(), cy - (5.dp * ringS).toPx())
+                lineTo(cx - rx - (10.dp * ringS).toPx(), cy)
+                lineTo(cx - rx - (4.dp * ringS).toPx(), cy + (5.dp * ringS).toPx())
             }
-            drawPath(backTri, Color(0xFF9DF0FF).copy(alpha = chevronAlpha), style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(backTri, Color(0xFF9DF0FF).copy(alpha = 0.58f), style = Stroke(width = (1.6.dp * ringS).toPx(), cap = StrokeCap.Round))
         }
 
         // Sleek translucent horizontal ribbon extending rightward from the active icon
@@ -1309,13 +1322,13 @@ internal fun GrandiaXtremeCommandRing(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .offset(x = 114.dp * ringS, y = 0.dp)
-                .heightIn(min = 48.dp)
-                .widthIn(min = (148.dp * ringS).coerceAtLeast(108.dp), max = 166.dp * ringS)
+                .heightIn(min = (44.dp * ringS.coerceAtLeast(0.68f)))
+                .widthIn(min = (148.dp * ringS).coerceAtLeast(68.dp), max = 166.dp * ringS)
                 .clickable(enabled = selectedEnabled) { onConfirm(selectedOption) }
                 .semantics { contentDescription = selectedLabel },
             contentAlignment = Alignment.CenterStart,
         ) {
-            val ribbonShape = CutCornerShape(topStart = 2.dp, bottomStart = 2.dp)
+            val ribbonShape = CutCornerShape(topStart = 2.dp * ringS, bottomStart = 2.dp * ringS)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1332,16 +1345,16 @@ internal fun GrandiaXtremeCommandRing(
                         ),
                         shape = ribbonShape,
                     )
-                    .padding(start = 10.dp * ringS, end = 12.dp * ringS, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 10.dp * ringS, end = 12.dp * ringS, top = 5.dp * ringS.coerceAtLeast(0.6f), bottom = 5.dp * ringS.coerceAtLeast(0.6f)),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
                     text = selectedLabel,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = (16f * ringS).coerceAtLeast(12f).sp,
+                        fontSize = (16f * ringS).coerceIn(9.5f, 16.5f).sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic,
-                        letterSpacing = 0.5.sp,
+                        letterSpacing = (0.5f * ringS).sp,
                     ),
                     color = if (selectedEnabled) ParchmentWhite else AshMuted.copy(alpha = 0.6f),
                     maxLines = 1,
@@ -1354,24 +1367,26 @@ internal fun GrandiaXtremeCommandRing(
         options.forEachIndexed { idx, opt ->
             val rawRel = idx - animatedOrbitStep
             val thetaRad = rawRel * (2.0 * PI / count.toDouble())
-            val cosT = cos(thetaRad).toFloat() // 1f at front active slot, -1f at back queue slot
-            val sinT = sin(thetaRad).toFloat() // vertical orbit position
+            val cosT = cos(thetaRad).toFloat()
+            val sinT = sin(thetaRad).toFloat()
             val isCenter = idx == selectedIndex
 
-            // Ellipse center scaled with ringS so front vs back queue fits compact pop-up heights cleanly
-            val px = ((68f + cosT * 38f) * ringS - 24f).dp
-            val py = ((111f + sinT * 82f) * ringS - 24f).dp
-            val depth01 = (cosT + 1f) * 0.5f // 0f = furthest back, 1f = front active
-            val optScale = (if (isCenter) 1.18f else (0.64f + depth01 * 0.28f)) * ringS.coerceAtLeast(0.76f)
+            val hitSize = (48f * ringS.coerceAtLeast(0.54f)).dp
+            val px = ((68f + cosT * 38f) * ringS).dp - (hitSize / 2f)
+            val py = ((111f + sinT * 82f) * ringS).dp - (hitSize / 2f)
+            val depth01 = (cosT + 1f) * 0.5f
+            val optScale = if (isCenter) 1.12f else (0.66f + depth01 * 0.28f)
             val optAlpha = if (isCenter) 1f else (0.42f + depth01 * 0.46f).coerceIn(0.38f, 0.90f)
             val optEnabled = opt != BattleCarouselOption.BAG || potions > 0
             val optAccent = if (opt == BattleCarouselOption.CRITICAL && enemyCharging) BloodBright else opt.accent
+            val emblemDp = (if (isCenter) 42f else 36f).dp * ringS.coerceAtLeast(0.54f)
+            val iconDp = (if (isCenter) 22f else 18f).dp * ringS.coerceAtLeast(0.54f)
 
             Box(
                 modifier = Modifier
                     .zIndex(if (isCenter) 12f else 5f + cosT * 3f)
                     .offset { IntOffset(px.roundToPx(), py.roundToPx()) }
-                    .size(48.dp)
+                    .size(hitSize)
                     .graphicsLayer {
                         scaleX = optScale
                         scaleY = optScale
@@ -1391,7 +1406,7 @@ internal fun GrandiaXtremeCommandRing(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (isCenter) 44.dp else 38.dp)
+                        .size(emblemDp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
@@ -1402,7 +1417,7 @@ internal fun GrandiaXtremeCommandRing(
                             ),
                         )
                         .border(
-                            width = if (isCenter) 2.2.dp else 1.2.dp,
+                            width = (if (isCenter) 2.2.dp else 1.2.dp) * ringS.coerceAtLeast(0.6f),
                             color = if (isCenter) GrandiaMetalLight else optAccent.copy(alpha = 0.72f),
                             shape = CircleShape,
                         ),
@@ -1412,7 +1427,7 @@ internal fun GrandiaXtremeCommandRing(
                         imageVector = opt.icon,
                         contentDescription = null,
                         tint = if (optEnabled) optAccent else AshMuted.copy(alpha = 0.5f),
-                        modifier = Modifier.size(if (isCenter) 23.dp else 19.dp),
+                        modifier = Modifier.size(iconDp),
                     )
                 }
             }
@@ -1434,16 +1449,19 @@ internal fun EnemyBottomRowPanel(
     reservedEndPadding: androidx.compose.ui.unit.Dp = 176.dp,
     compact: Boolean = false,
 ) {
+    val metrics = LocalGameUiMetrics.current
+    val s = metrics.uiScale
+    val fs = metrics.fontScale
     val group = battle.enemies
     if (group.isEmpty()) return
 
-    val plateShape = CutCornerShape(topStart = 2.dp, topEnd = 7.dp, bottomEnd = 2.dp, bottomStart = 7.dp)
+    val plateShape = CutCornerShape(topStart = 2.dp * s, topEnd = 7.dp * s, bottomEnd = 2.dp * s, bottomStart = 7.dp * s)
 
     Row(
         modifier = modifier
-            .padding(end = reservedEndPadding) // Reserves clean corner space for the scaled circular Grandia Xtreme IP Wheel!
+            .padding(end = reservedEndPadding)
             .testTag("battle_enemies_bottom_row"),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp, Alignment.Start),
+        horizontalArrangement = Arrangement.spacedBy(metrics.s(if (compact) 4.dp else 7.dp, min = 2.dp), Alignment.Start),
         verticalAlignment = Alignment.Bottom,
     ) {
         group.forEach { foe ->
@@ -1468,7 +1486,7 @@ internal fun EnemyBottomRowPanel(
                 else -> Brush.verticalGradient(listOf(GrandiaGoldMid.copy(alpha = 0.72f), GrandiaGoldDark.copy(alpha = 0.72f)))
             }
             val liftDp by animateDpAsState(
-                targetValue = if (isTargeted) (-6).dp else 0.dp,
+                targetValue = if (isTargeted) (-5).dp * s else 0.dp,
                 animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                 label = "enemy_target_lift",
             )
@@ -1476,13 +1494,13 @@ internal fun EnemyBottomRowPanel(
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .widthIn(min = if (compact) 68.dp else 112.dp, max = 186.dp)
-                    .heightIn(min = 48.dp)
+                    .widthIn(min = metrics.s(if (compact) 68.dp else 112.dp, min = 48.dp), max = 188.dp)
+                    .heightIn(min = metrics.s(46.dp, min = 30.dp))
                     .offset(y = liftDp)
                     .alpha(if (!foe.alive) 0.42f else if (selectingTarget && !isTargeted) 0.62f else 0.94f)
                     .clip(plateShape)
                     .background(borderBrush)
-                    .padding(if (isTargeted) 2.2.dp else 1.4.dp)
+                    .padding((if (isTargeted) 2.2.dp else 1.4.dp) * s.coerceAtLeast(0.65f))
                     .clip(plateShape)
                     .background(
                         Brush.verticalGradient(
@@ -1503,8 +1521,11 @@ internal fun EnemyBottomRowPanel(
                     },
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(8.dp, min = 4.dp),
+                        vertical = metrics.s(5.dp, min = 2.5.dp),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(metrics.s(3.dp, min = 1.5.dp)),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1513,14 +1534,14 @@ internal fun EnemyBottomRowPanel(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.5.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            ElementSymbolIcon(element = foe.element, size = 11.dp)
+                            ElementSymbolIcon(element = foe.element, size = metrics.s(11.dp, min = 8.dp))
                             Text(
                                 text = if (foe.isBossCore) "${foe.name} ★" else foe.name,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
+                                    fontSize = (10f * fs).coerceIn(6.8f, 10.8f).sp,
                                     fontWeight = if (isTargeted || isPassiveFocus) FontWeight.Bold else FontWeight.Medium,
                                 ),
                                 color = if (foe.alive) ParchmentWhite else AshMuted.copy(alpha = 0.5f),
@@ -1529,10 +1550,10 @@ internal fun EnemyBottomRowPanel(
                             )
                         }
                         when {
-                            isTargeted && isAreaTarget -> TargetTagPill("EM ÁREA", BloodBright)
+                            isTargeted && isAreaTarget -> TargetTagPill("ÁREA", BloodBright)
                             isTargeted -> TargetTagPill("ALVO", GamepadFocusCyan)
-                            foe.stunTurns > 0 && foe.alive -> TargetTagPill("ATORDOADO", Color(0xFFFFD84D))
-                            foe.isMissStunned && foe.alive -> TargetTagPill("EXPOSTO", Color(0xFFFFB84D))
+                            foe.stunTurns > 0 && foe.alive -> TargetTagPill("ATORD", Color(0xFFFFD84D))
+                            foe.isMissStunned && foe.alive -> TargetTagPill("EXPOS", Color(0xFFFFB84D))
                             foe.ip.inActZone && foe.alive -> TargetTagPill("ACT!", BloodBright)
                         }
                     }
@@ -1545,7 +1566,7 @@ internal fun EnemyBottomRowPanel(
                             foe.hpKnown -> BloodBright
                             else -> Color(0xFF454C59)
                         },
-                        heightDp = 5,
+                        heightDp = (5f * s).roundToInt().coerceIn(3, 6),
                     )
 
                     Row(
@@ -1555,27 +1576,31 @@ internal fun EnemyBottomRowPanel(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
                                 text = "Nv.${foe.level}",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 8.5.sp,
+                                    fontSize = (8.5f * fs).coerceIn(6.0f, 9.2f).sp,
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
                                 color = AmberGold,
+                                maxLines = 1,
                             )
-                            Text("Fraq:", style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp), color = AshMuted)
-                            ElementSymbolIcon(element = foe.weakness, size = 10.dp)
+                            if (!metrics.isUltraCompact) {
+                                Text("Frq:", style = MaterialTheme.typography.labelSmall.copy(fontSize = (7.8f * fs).coerceIn(5.8f, 8.5f).sp), color = AshMuted, maxLines = 1)
+                            }
+                            ElementSymbolIcon(element = foe.weakness, size = metrics.s(10.dp, min = 7.dp))
                         }
                         Text(
                             text = hpText,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
+                                fontSize = (9.5f * fs).coerceIn(6.4f, 10.2f).sp,
                                 fontWeight = FontWeight.Bold,
                                 fontStyle = FontStyle.Italic,
                             ),
                             color = if (foe.hpKnown && foe.alive) GrandiaHpNum else AshMuted,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -1586,16 +1611,21 @@ internal fun EnemyBottomRowPanel(
 
 @Composable
 private fun TargetTagPill(text: String, color: Color) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = color.copy(alpha = 0.22f),
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(metrics.corner(4.dp)),
         border = BorderStroke(0.8.dp, color),
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.5.sp, fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = (7.5f * metrics.fontScale).coerceIn(5.5f, 8.2f).sp,
+                fontWeight = FontWeight.ExtraBold,
+            ),
             color = color,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = metrics.s(4.dp, min = 2.dp), vertical = 0.5.dp),
         )
     }
 }
@@ -1653,9 +1683,11 @@ internal fun ExpandableBattleSkillPanel(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
+    val tabH = metrics.buttonHeight
     Surface(
         color = IronDark.copy(alpha = 0.95f),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(metrics.corner(14.dp)),
         border = BorderStroke(1.5.dp, GrandiaGoldMid.copy(alpha = 0.85f)),
         shadowElevation = 14.dp,
         modifier = modifier
@@ -1665,22 +1697,22 @@ internal fun ExpandableBattleSkillPanel(
             .testTag("battle_skill_picker_panel"),
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(metrics.s(10.dp, min = 5.dp)),
+            verticalArrangement = Arrangement.spacedBy(metrics.s(7.dp, min = 4.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     onClick = onBack,
                     color = BarkSurface,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(metrics.corner(8.dp)),
                     border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.65f)),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 48.dp)
+                        .heightIn(min = tabH)
+                        .widthIn(min = tabH)
                         .testTag("battle_skill_picker_back")
                         .semantics { contentDescription = "Voltar" },
                 ) {
@@ -1689,36 +1721,36 @@ internal fun ExpandableBattleSkillPanel(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar",
                             tint = ParchmentWhite,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)),
                         )
                     }
                 }
 
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp)),
                 ) {
                     BattleSkillTab.entries.forEach { tab ->
                         val selected = tab == activeTab
                         Surface(
                             onClick = { onChangeTab(tab) },
                             color = if (selected) tab.accent.copy(alpha = 0.24f) else ObsidianVoid.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(metrics.corner(8.dp)),
                             border = BorderStroke(
                                 width = if (selected) 1.5.dp else 1.dp,
                                 color = if (selected) tab.accent else MistOutline.copy(alpha = 0.35f),
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tabH)
                                 .testTag("battle_skill_tab_${tab.name.lowercase()}"),
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = metrics.s(4.dp, min = 2.dp))) {
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        fontSize = 10.5.sp,
+                                        fontSize = metrics.sp(10.5f, min = 7.5f, max = 11.5f),
                                     ),
                                     color = if (selected) tab.accent else AshMuted,
                                     maxLines = 1,
@@ -1745,17 +1777,21 @@ internal fun ExpandableBattleSkillPanel(
                         isSp -> "Técnicas de Arma"
                         else -> "Magias ${activeTab.label}"
                     },
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = metrics.sp(9.5f, min = 7.0f, max = 10.5f)),
                     color = when {
                         isRafahTurn -> Color(0xFF6AFFB8)
                         isLinaTurn -> Color(0xFFFFA8B8)
                         else -> AshMuted
                     },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = if (infiniteMpSp) "∞ $resLabel" else "$pool $resLabel",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = if (infiniteMpSp) StealthEmerald else activeTab.accent,
+                    maxLines = 1,
                 )
             }
 
@@ -1764,7 +1800,7 @@ internal fun ExpandableBattleSkillPanel(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(scrollState),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
             ) {
                 tabSkills.forEachIndexed { idx, skill ->
                     val skillIsSp = skill.resource == SkillResource.SP
@@ -1790,55 +1826,59 @@ internal fun ExpandableBattleSkillPanel(
                         affordable -> BarkSurface.copy(alpha = 0.96f)
                         else -> ObsidianVoid.copy(alpha = 0.62f)
                     }
+                    val skillShape = RoundedCornerShape(metrics.corner(10.dp))
 
                     Surface(
                         onClick = { if (affordable) onPickSkill(skill) },
                         enabled = affordable,
                         color = bgColor,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = skillShape,
                         border = BorderStroke(
                             width = if (isFocused) 2.2.dp else if (cancelReady) 1.6.dp else 1.dp,
                             color = borderCol,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = metrics.buttonHeight)
                             .alpha(if (unlocked) 1f else 0.72f)
-                            .gamepadFocusHighlight(isFocused, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.015f)
+                            .gamepadFocusHighlight(isFocused, skillShape, GamepadFocusCyan, scaleWhenFocused = 1.015f)
                             .testTag("battle_skill_${skill.id}"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(10.dp, min = 6.dp),
+                                vertical = metrics.s(6.dp, min = 3.dp),
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalArrangement = Arrangement.spacedBy(metrics.s(2.dp, min = 1.dp)),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                                 ) {
                                     if (!unlocked) {
                                         Icon(
                                             imageVector = Icons.Default.Lock,
                                             contentDescription = "Bloqueada",
                                             tint = AshMuted.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(13.dp),
+                                            modifier = Modifier.size(metrics.s(13.dp, min = 9.dp)),
                                         )
                                     } else {
                                         skill.requiredWeapon?.let { wpn ->
                                             WeaponRequirementIcon(
                                                 weapon = wpn,
-                                                size = 13.dp,
+                                                size = metrics.s(13.dp, min = 9.dp),
                                                 tint = if (affordable) AmberGold else AshMuted.copy(alpha = 0.45f),
                                             )
                                         }
                                         skill.elements.forEach { el ->
                                             ElementSymbolIcon(
                                                 element = el,
-                                                size = 12.dp,
+                                                size = metrics.s(12.dp, min = 8.dp),
                                                 tint = Color(el.colorHex).copy(alpha = if (affordable) 1f else 0.45f),
                                             )
                                         }
@@ -1866,14 +1906,15 @@ internal fun ExpandableBattleSkillPanel(
                                 if (!unlocked) {
                                     Text(
                                         text = RpgCatalog.unlockRequirementText(skill, activeStats),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = metrics.sp(9.5f, min = 7.0f, max = 10.5f)),
                                         color = Color(0xFFE09F6B).copy(alpha = 0.85f),
                                         maxLines = 2,
                                     )
                                 } else {
+                                    val subFont = metrics.sp(9.0f, min = 6.8f, max = 10.0f)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
                                     ) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                                             repeat(RpgCatalog.MAX_STARS) { sIdx ->
@@ -1881,15 +1922,15 @@ internal fun ExpandableBattleSkillPanel(
                                                     imageVector = if (sIdx < stars) Icons.Default.Star else Icons.Default.StarBorder,
                                                     contentDescription = null,
                                                     tint = if (sIdx < stars) AmberGlow else AshMuted.copy(alpha = 0.35f),
-                                                    modifier = Modifier.size(10.dp),
+                                                    modifier = Modifier.size(metrics.s(10.dp, min = 7.dp)),
                                                 )
                                             }
                                         }
                                         when {
-                                            cancelReady -> Text("CANCEL!", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = BloodBright)
-                                            isSp && skill.canCancel -> Text("Cancela", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = EmberCrimson)
-                                            skill.id == "lina_3" -> Text("+35% ATQ Grupo", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = StealthEmerald)
-                                            skill.id == "lina_4" -> Text("Cura 20% Grupo", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = StealthEmerald)
+                                            cancelReady -> Text("CANCEL!", style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont, fontWeight = FontWeight.Bold), color = BloodBright)
+                                            isSp && skill.canCancel -> Text("Cancela", style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont), color = EmberCrimson)
+                                            skill.id == "lina_3" -> Text("+35% ATQ Grupo", style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont, fontWeight = FontWeight.Bold), color = StealthEmerald)
+                                            skill.id == "lina_4" -> Text("Cura 20% Grupo", style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont, fontWeight = FontWeight.Bold), color = StealthEmerald)
                                             skill.buffType != null -> {
                                                 val bText = when (skill.buffType) {
                                                     BuffType.ATK_UP -> "+ATQ"
@@ -1897,9 +1938,9 @@ internal fun ExpandableBattleSkillPanel(
                                                     BuffType.SPD_UP -> "+VEL"
                                                     BuffType.HEAL -> "Cura +${skill.healHp}"
                                                 }
-                                                Text(bText, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = StealthEmerald)
+                                                Text(bText, style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont, fontWeight = FontWeight.Bold), color = StealthEmerald)
                                             }
-                                            skill.healHp > 0 -> Text("+${skill.healHp} PV", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = StealthEmerald)
+                                            skill.healHp > 0 -> Text("+${skill.healHp} PV", style = MaterialTheme.typography.labelSmall.copy(fontSize = subFont), color = StealthEmerald)
                                         }
                                     }
                                 }
@@ -1915,6 +1956,7 @@ internal fun ExpandableBattleSkillPanel(
                                     } else activeTab.accent
                                     else -> BloodBright.copy(alpha = 0.72f)
                                 },
+                                maxLines = 1,
                             )
                         }
                     }
@@ -1934,53 +1976,104 @@ internal fun TargetSelectionBanner(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val metrics = LocalGameUiMetrics.current
     val accent = if (isArea) BloodBright else Color(0xFF56E2FF)
+    val btnH = metrics.buttonHeight
     Surface(
         color = IronDark.copy(alpha = 0.92f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(metrics.corner(12.dp)),
         border = BorderStroke(1.5.dp, accent),
         shadowElevation = 10.dp,
         modifier = modifier.testTag("battle_target_confirm_bar"),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-                    color = accent,
-                    maxLines = 1,
-                )
-                Text(
-                    text = if (isArea) "Todos ($livingCount)" else targetName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ParchmentWhite.copy(alpha = 0.9f),
-                    maxLines = 1,
-                )
-            }
-            OutlinedButton(
-                onClick = onCancel,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MistOutline),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("battle_target_cancel_button"),
+        if (metrics.isUltraNarrowW) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = metrics.s(10.dp, min = 6.dp),
+                    vertical = metrics.s(6.dp, min = 4.dp),
+                ),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
             ) {
-                Text("Voltar", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (isArea) "Todos ($livingCount)" else targetName, style = MaterialTheme.typography.labelSmall, color = ParchmentWhite.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        shape = RoundedCornerShape(metrics.corner(10.dp)),
+                        border = BorderStroke(1.dp, MistOutline),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = btnH).testTag("battle_target_cancel_button"),
+                    ) {
+                        Text("Voltar", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onConfirm,
+                        shape = RoundedCornerShape(metrics.corner(10.dp)),
+                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = IronDark),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = btnH).testTag("battle_target_confirm_button"),
+                    ) {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(metrics.s(15.dp, min = 11.dp)))
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(if (isArea) "Lançar" else "Atacar", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                    }
+                }
             }
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = IronDark),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("battle_target_confirm_button"),
+        } else {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = metrics.s(12.dp, min = 7.dp),
+                    vertical = metrics.s(7.dp, min = 4.dp),
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
             ) {
-                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (isArea) "Lançar" else "Atacar",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                )
+                Column(modifier = Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (isArea) "Todos ($livingCount)" else targetName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ParchmentWhite.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(metrics.corner(10.dp)),
+                    border = BorderStroke(1.dp, MistOutline),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(12.dp, min = 7.dp), vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = btnH).testTag("battle_target_cancel_button"),
+                ) {
+                    Text("Voltar", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite, maxLines = 1)
+                }
+                Button(
+                    onClick = onConfirm,
+                    shape = RoundedCornerShape(metrics.corner(10.dp)),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = IronDark),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = metrics.s(12.dp, min = 7.dp), vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = btnH).testTag("battle_target_confirm_button"),
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isArea) "Lançar" else "Atacar",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

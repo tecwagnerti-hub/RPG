@@ -85,35 +85,66 @@ fun ShopOverlay(
 ) {
     var tab by remember { mutableIntStateOf(0) } // 0 = Comprar, 1 = Vender
     val coins = hud.stats.coins
+    val metrics = LocalGameUiMetrics.current
+    val compactHeader = metrics.isPortrait || metrics.width < 460.dp
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid.copy(alpha = 0.72f))
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = metrics.padH, vertical = metrics.padV),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             color = BarkSurface.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(metrics.corner(16.dp)),
             border = BorderStroke(1.5.dp, AmberGold.copy(alpha = 0.75f)),
             modifier = Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .heightIn(max = 520.dp)
+                .fillMaxHeight(if (metrics.isShortH) 0.96f else 0.92f)
+                .heightIn(max = if (metrics.isPortrait) 640.dp else 520.dp)
                 .testTag("shop_overlay"),
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(metrics.s(14.dp, min = 8.dp)),
+                verticalArrangement = Arrangement.spacedBy(metrics.gap),
+            ) {
+                val goldPill = @Composable {
+                    Surface(
+                        color = IronDark.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(metrics.corner(10.dp)),
+                        border = BorderStroke(1.dp, ShopGold.copy(alpha = 0.65f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = metrics.s(10.dp, min = 6.dp), vertical = metrics.s(6.dp, min = 3.dp)),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
+                        ) {
+                            Icon(Icons.Default.MonetizationOn, contentDescription = "Ouro", tint = ShopGold, modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)))
+                            Text(
+                                text = "$coins ouro",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = ShopGold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Storefront, contentDescription = null, tint = ShopGold, modifier = Modifier.size(22.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.Storefront, contentDescription = null, tint = ShopGold, modifier = Modifier.size(metrics.s(22.dp, min = 16.dp)))
                         Column {
                             Text(
                                 text = shop.shopName,
@@ -126,29 +157,21 @@ fun ShopOverlay(
                                 text = shop.keeperName,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AmberGlow,
+                                maxLines = 1,
                             )
                         }
                     }
-                    Surface(
-                        color = IronDark.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, ShopGold.copy(alpha = 0.65f)),
+                    if (!compactHeader) goldPill()
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(metrics.iconButtonSize).testTag("shop_close_button"),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(Icons.Default.MonetizationOn, contentDescription = "Ouro", tint = ShopGold, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "$coins ouro",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = ShopGold,
-                            )
-                        }
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("shop_close_button")) {
-                        Icon(Icons.Default.Close, contentDescription = "Fechar loja", tint = ParchmentWhite)
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Fechar loja",
+                            tint = ParchmentWhite,
+                            modifier = Modifier.size(metrics.s(20.dp, min = 14.dp)),
+                        )
                     }
                 }
 
@@ -160,18 +183,25 @@ fun ShopOverlay(
                     maxLines = 2,
                 )
 
-                // Comprar / Vender tabs
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Comprar / Vender tabs (+ gold pill when compact header)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     listOf("Comprar", "Vender").forEachIndexed { idx, label ->
                         val selected = tab == idx
                         Surface(
                             onClick = { tab = idx },
                             color = if (selected) AmberGold else IronDark.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
                             border = BorderStroke(1.dp, if (selected) AmberGlow else MistOutline.copy(alpha = 0.5f)),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("shop_tab_$idx"),
+                            modifier = Modifier.heightIn(min = metrics.buttonHeight).testTag("shop_tab_$idx"),
                         ) {
-                            Box(modifier = Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = metrics.s(18.dp, min = 10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -179,6 +209,10 @@ fun ShopOverlay(
                                 )
                             }
                         }
+                    }
+                    if (compactHeader) {
+                        Spacer(Modifier.weight(1f))
+                        goldPill()
                     }
                 }
 
@@ -199,55 +233,59 @@ fun ShopOverlay(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(10.dp, min = 6.dp)),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 6.dp)),
                                 ) {
                                     Icon(
                                         imageVector = if (isEquip) Icons.Default.Shield else Icons.Default.LocalDrink,
                                         contentDescription = null,
                                         tint = if (isEquip) ShopTeal else StealthEmerald,
-                                        modifier = Modifier.size(22.dp),
+                                        modifier = Modifier.size(metrics.s(22.dp, min = 15.dp)),
                                     )
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = offer.name,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = ParchmentWhite,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (offer.statSummary.isNotEmpty()) {
                                             Text(
-                                                text = offer.name,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = ParchmentWhite,
+                                                text = offer.statSummary,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = ShopTeal,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
                                             )
-                                            if (offer.statSummary.isNotEmpty()) {
-                                                Text(
-                                                    text = offer.statSummary,
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = ShopTeal,
-                                                )
-                                            }
                                         }
                                         Text(
                                             text = offer.description,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = AshMuted,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                     Button(
                                         onClick = { onBuy(offer.id) },
                                         enabled = !owned && canAfford,
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                            horizontal = metrics.s(14.dp, min = 8.dp),
+                                            vertical = metrics.s(6.dp, min = 3.dp),
+                                        ),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = AmberGold,
                                             contentColor = IronDark,
                                             disabledContainerColor = MistOutline.copy(alpha = 0.28f),
                                             disabledContentColor = AshMuted,
                                         ),
-                                        modifier = Modifier.heightIn(min = 48.dp).testTag("shop_buy_${offer.id}"),
+                                        modifier = Modifier.heightIn(min = metrics.buttonHeight).testTag("shop_buy_${offer.id}"),
                                     ) {
                                         Text(
                                             text = if (owned) "Possui" else "${offer.price}g",
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
@@ -293,19 +331,23 @@ fun ShopOverlay(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(10.dp, min = 6.dp)),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = ParchmentWhite)
+                                            Text(item.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(item.slot.displayName, style = MaterialTheme.typography.labelSmall, color = AshMuted)
                                         }
                                         Button(
                                             onClick = { onSellEquip(item.id) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                horizontal = metrics.s(12.dp, min = 8.dp),
+                                                vertical = metrics.s(6.dp, min = 3.dp),
+                                            ),
                                             colors = ButtonDefaults.buttonColors(containerColor = StealthEmerald, contentColor = IronDark),
-                                            modifier = Modifier.heightIn(min = 48.dp).testTag("shop_sell_eq_${item.id}"),
+                                            modifier = Modifier.heightIn(min = metrics.buttonHeight).testTag("shop_sell_eq_${item.id}"),
                                         ) {
-                                            Text("+${item.sellPrice}g", fontWeight = FontWeight.Bold)
+                                            Text("+${item.sellPrice}g", fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
@@ -320,19 +362,23 @@ fun ShopOverlay(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(10.dp, min = 6.dp)),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(meta?.name ?: dropId, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = ParchmentWhite)
+                                            Text(meta?.name ?: dropId, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text("Quantidade: x$qty", style = MaterialTheme.typography.labelSmall, color = AshMuted)
                                         }
                                         Button(
                                             onClick = { onSellDrop(dropId) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                horizontal = metrics.s(12.dp, min = 8.dp),
+                                                vertical = metrics.s(6.dp, min = 3.dp),
+                                            ),
                                             colors = ButtonDefaults.buttonColors(containerColor = StealthEmerald, contentColor = IronDark),
-                                            modifier = Modifier.heightIn(min = 48.dp).testTag("shop_sell_drop_$dropId"),
+                                            modifier = Modifier.heightIn(min = metrics.buttonHeight).testTag("shop_sell_drop_$dropId"),
                                         ) {
-                                            Text("+${sellPrice}g", fontWeight = FontWeight.Bold)
+                                            Text("+${sellPrice}g", fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                 }
@@ -356,17 +402,18 @@ fun InnOverlay(
     onClose: () -> Unit,
 ) {
     val canAfford = coins >= inn.costCoins
+    val metrics = LocalGameUiMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid.copy(alpha = 0.72f))
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(14.dp),
+            .padding(horizontal = metrics.padH, vertical = metrics.padV),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             color = BarkSurface.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(metrics.corner(16.dp)),
             border = BorderStroke(1.5.dp, AmberGold.copy(alpha = 0.78f)),
             modifier = Modifier
                 .widthIn(max = 460.dp)
@@ -376,30 +423,34 @@ fun InnOverlay(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(metrics.s(16.dp, min = 10.dp)),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 6.dp)),
                 ) {
-                    Icon(Icons.Default.Hotel, contentDescription = null, tint = ShopGold, modifier = Modifier.size(26.dp))
+                    Icon(Icons.Default.Hotel, contentDescription = null, tint = ShopGold, modifier = Modifier.size(metrics.s(26.dp, min = 18.dp)))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = inn.innName,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = ParchmentWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = inn.keeperName,
                             style = MaterialTheme.typography.labelSmall,
                             color = AmberGlow,
+                            maxLines = 1,
                         )
                     }
                     Text(
                         text = "$coins ouro",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = ShopGold,
+                        maxLines = 1,
                     )
                 }
 
@@ -411,29 +462,38 @@ fun InnOverlay(
                     } else AshMuted,
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(metrics.s(4.dp, min = 2.dp)))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
                 ) {
                     OutlinedButton(
                         onClick = onClose,
                         border = BorderStroke(1.dp, MistOutline),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inn_close_button"),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = metrics.s(12.dp, min = 6.dp),
+                            vertical = metrics.s(6.dp, min = 3.dp),
+                        ),
+                        modifier = Modifier.weight(1f).heightIn(min = metrics.buttonHeight).testTag("inn_close_button"),
                     ) {
-                        Text("Sair", color = ParchmentWhite)
+                        Text("Sair", color = ParchmentWhite, maxLines = 1)
                     }
                     Button(
                         onClick = onConfirmRest,
                         enabled = canAfford,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = metrics.s(12.dp, min = 6.dp),
+                            vertical = metrics.s(6.dp, min = 3.dp),
+                        ),
                         colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
-                        modifier = Modifier.weight(1.2f).heightIn(min = 48.dp).testTag("inn_confirm_button"),
+                        modifier = Modifier.weight(1.3f).heightIn(min = metrics.buttonHeight).testTag("inn_confirm_button"),
                     ) {
                         Text(
                             text = "Descansar (${inn.costCoins}g)",
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.2.sp,
+                            maxLines = 1,
                         )
                     }
                 }

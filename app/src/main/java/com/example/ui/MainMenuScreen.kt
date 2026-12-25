@@ -167,21 +167,34 @@ fun TitleMenuFlow(
         label = "procedural_time",
     )
 
+    val metrics = LocalGameUiMetrics.current
     val emblemShiftX by animateFloatAsState(
-        targetValue = when (step) {
-            TitleFlowStep.LOADING -> 0.50f
-            TitleFlowStep.PRESS_TO_PLAY -> 0.50f
-            TitleFlowStep.MAIN_MENU -> 0.72f
+        targetValue = when {
+            metrics.isPortrait -> 0.50f
+            step == TitleFlowStep.MAIN_MENU -> 0.72f
+            else -> 0.50f
         },
         animationSpec = spring(stiffness = 140f, dampingRatio = 0.85f),
         label = "emblem_shift_x",
     )
 
+    val emblemShiftY by animateFloatAsState(
+        targetValue = when {
+            metrics.isPortrait && step == TitleFlowStep.MAIN_MENU -> 0.24f
+            metrics.isPortrait -> 0.30f
+            else -> 0.48f
+        },
+        animationSpec = spring(stiffness = 140f, dampingRatio = 0.85f),
+        label = "emblem_shift_y",
+    )
+
     val emblemScale by animateFloatAsState(
-        targetValue = when (step) {
-            TitleFlowStep.LOADING -> 0.78f
-            TitleFlowStep.PRESS_TO_PLAY -> 1.00f
-            TitleFlowStep.MAIN_MENU -> 0.92f
+        targetValue = when {
+            step == TitleFlowStep.LOADING -> 0.78f
+            metrics.isPortrait && step == TitleFlowStep.MAIN_MENU -> 0.68f
+            metrics.isPortrait -> 0.86f
+            step == TitleFlowStep.MAIN_MENU -> 0.92f
+            else -> 1.00f
         },
         animationSpec = spring(stiffness = 140f, dampingRatio = 0.85f),
         label = "emblem_scale",
@@ -192,6 +205,7 @@ fun TitleMenuFlow(
         ProceduralMenuBackdrop(
             timeSec = timeSec,
             emblemCenterXFrac = emblemShiftX,
+            emblemCenterYFrac = emblemShiftY,
             emblemScale = emblemScale,
             showEmblem = step != TitleFlowStep.LOADING,
         )
@@ -235,6 +249,7 @@ fun TitleMenuFlow(
 private fun ProceduralMenuBackdrop(
     timeSec: Float,
     emblemCenterXFrac: Float,
+    emblemCenterYFrac: Float = 0.48f,
     emblemScale: Float,
     showEmblem: Boolean,
 ) {
@@ -257,7 +272,7 @@ private fun ProceduralMenuBackdrop(
 
         // 2. Subtle atmospheric horizon glow behind the blade crest
         val cx = w * emblemCenterXFrac
-        val cy = h * 0.48f
+        val cy = h * emblemCenterYFrac
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -589,11 +604,12 @@ private fun MenuLoadingScreen(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(16.dp),
+            .padding(metrics.s(16.dp, min = 8.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -602,63 +618,72 @@ private fun MenuLoadingScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.s(14.dp, min = 6.dp)),
         ) {
+            val crestSize = metrics.s(56.dp, min = 30.dp)
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(crestSize)
                     .rotate(angle)
-                    .background(AmberGold.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
+                    .background(AmberGold.copy(alpha = 0.14f), RoundedCornerShape(metrics.corner(14.dp))),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(crestSize * 0.5f)
                         .rotate(45f)
-                        .background(AmberGold.copy(alpha = 0.88f), RoundedCornerShape(4.dp)),
+                        .background(AmberGold.copy(alpha = 0.88f), RoundedCornerShape(metrics.corner(4.dp))),
                 )
             }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp)),
             ) {
                 Text(
                     text = "LÂMINA NEGRA",
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 4.sp,
+                        letterSpacing = (4f * metrics.uiScale).coerceIn(1.2f, 4.2f).sp,
                     ),
                     color = AmberGold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
                 Text(
                     text = "ECOS DA FLORESTA",
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.6.sp),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        letterSpacing = (2.6f * metrics.uiScale).coerceIn(0.8f, 2.8f).sp,
+                    ),
                     color = AshMuted,
+                    textAlign = TextAlign.Center,
                 )
             }
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
             ) {
                 LinearProgressIndicator(
                     progress = { smoothProgress },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(6.dp)),
+                        .height(metrics.s(8.dp, min = 5.dp))
+                        .clip(RoundedCornerShape(metrics.corner(6.dp))),
                     color = AmberGold,
                     trackColor = StoneSurfaceHigh,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = phaseText,
                         style = MaterialTheme.typography.labelSmall,
                         color = ParchmentWhite.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = "${(smoothProgress * 100).toInt()}%",
@@ -696,6 +721,7 @@ private fun PressToPlayScreen(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -705,33 +731,34 @@ private fun PressToPlayScreen(
                 onClick = onPressStart,
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = metrics.padH, vertical = metrics.padV)
             .testTag("press_to_play_screen"),
     ) {
         // Centerpiece Title + Press Start prompt over the procedural astrolabe blade crest
         Column(
             modifier = Modifier
-                .align(Alignment.Center)
+                .align(if (metrics.isPortrait) Alignment.BottomCenter else Alignment.Center)
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 22.dp),
+                .padding(bottom = if (metrics.isPortrait) metrics.s(42.dp, min = 24.dp) else metrics.s(22.dp, min = 10.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
         ) {
             Text(
                 text = "RPG 3D • LOW-POLY",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 3.2.sp,
+                    letterSpacing = (3.2f * metrics.uiScale).coerceIn(1.0f, 3.4f).sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = StealthEmerald.copy(alpha = 0.92f),
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = "LÂMINA NEGRA",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 3.6.sp,
+                    letterSpacing = (3.6f * metrics.uiScale).coerceIn(1.0f, 3.8f).sp,
                 ),
                 color = ParchmentWhite,
                 textAlign = TextAlign.Center,
@@ -739,24 +766,24 @@ private fun PressToPlayScreen(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
                 modifier = Modifier.padding(vertical = 2.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .width(52.dp)
+                        .width(metrics.s(52.dp, min = 24.dp))
                         .height(1.dp)
                         .background(AmberGold.copy(alpha = 0.55f)),
                 )
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(metrics.s(8.dp, min = 5.dp))
                         .rotate(45f)
                         .background(AmberGold),
                 )
                 Box(
                     modifier = Modifier
-                        .width(52.dp)
+                        .width(metrics.s(52.dp, min = 24.dp))
                         .height(1.dp)
                         .background(AmberGold.copy(alpha = 0.55f)),
                 )
@@ -764,44 +791,48 @@ private fun PressToPlayScreen(
             Text(
                 text = "ECOS DA FLORESTA",
                 style = MaterialTheme.typography.titleSmall.copy(
-                    letterSpacing = 3.0.sp,
+                    letterSpacing = (3.0f * metrics.uiScale).coerceIn(0.8f, 3.2f).sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 color = AmberGold,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(metrics.s(18.dp, min = 8.dp)))
 
             Surface(
                 onClick = onPressStart,
                 color = ObsidianVoid.copy(alpha = 0.68f),
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(metrics.corner(28.dp)),
                 border = BorderStroke(1.5.dp, AmberGold.copy(alpha = 0.35f + pulseAlpha * 0.60f)),
                 modifier = Modifier
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = metrics.buttonHeight)
                     .alpha(0.76f + pulseAlpha * 0.24f)
                     .testTag("press_to_play_button"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(
+                        horizontal = metrics.s(22.dp, min = 12.dp),
+                        vertical = metrics.s(12.dp, min = 7.dp),
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
                 ) {
                     Icon(
                         imageVector = if (showGamepad) Icons.Default.SportsEsports else Icons.Default.PlayArrow,
                         contentDescription = null,
                         tint = AmberGlow,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(metrics.s(20.dp, min = 14.dp)),
                     )
                     Text(
                         text = if (showGamepad) "PRESSIONE A OU START PARA JOGAR" else "PRESSIONE PARA JOGAR",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
+                            letterSpacing = (1.6f * metrics.uiScale).coerceIn(0.4f, 1.8f).sp,
                         ),
                         color = ParchmentWhite,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                     )
                 }
             }
@@ -821,13 +852,13 @@ private fun PressToPlayScreen(
         Row(
             modifier = Modifier.align(Alignment.BottomEnd),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
         ) {
             Icon(
                 imageVector = if (showGamepad) Icons.Default.SportsEsports else Icons.Default.TouchApp,
                 contentDescription = null,
                 tint = if (showGamepad) Color(0xFF52F2FF) else ParchmentWhite.copy(alpha = 0.56f),
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(metrics.s(14.dp, min = 10.dp)),
             )
             Text(
                 text = if (showGamepad) "Controle Ativo" else "Toque • Controle USB",
@@ -871,36 +902,58 @@ private fun MainMenuOverlay(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
+    val backdropBrush = if (metrics.isPortrait) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.34f to ObsidianVoid.copy(alpha = 0.35f),
+                0.70f to ObsidianVoid.copy(alpha = 0.84f),
+                1.0f to ObsidianVoid.copy(alpha = 0.92f),
+            ),
+        )
+    } else {
+        Brush.horizontalGradient(
+            colors = listOf(
+                ObsidianVoid.copy(alpha = 0.80f),
+                ObsidianVoid.copy(alpha = 0.36f),
+                Color.Transparent,
+            ),
+        )
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        ObsidianVoid.copy(alpha = 0.80f),
-                        ObsidianVoid.copy(alpha = 0.36f),
-                        Color.Transparent,
-                    ),
-                ),
-            )
+            .background(backdropBrush)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val isCompactW = maxWidth < 520.dp
         val isShortH = maxHeight < 420.dp
+        val menuAlign = when {
+            metrics.isPortrait -> Alignment.BottomCenter
+            isCompactW -> Alignment.Center
+            else -> Alignment.CenterStart
+        }
         Column(
             modifier = Modifier
-                .align(if (isCompactW) Alignment.Center else Alignment.CenterStart)
-                .padding(horizontal = if (isCompactW) 16.dp else 32.dp, vertical = if (isShortH) 10.dp else 20.dp)
-                .widthIn(max = 368.dp)
+                .align(menuAlign)
+                .padding(
+                    start = if (isCompactW || metrics.isPortrait) metrics.padH else metrics.s(32.dp, min = 14.dp),
+                    end = if (isCompactW || metrics.isPortrait) metrics.padH else metrics.s(20.dp, min = 10.dp),
+                    top = metrics.padV,
+                    bottom = if (metrics.isPortrait) metrics.s(28.dp, min = 14.dp) else metrics.padV,
+                )
+                .widthIn(max = if (metrics.isPortrait) 440.dp else 368.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(if (isShortH) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isShortH) metrics.s(6.dp, min = 4.dp) else metrics.s(11.dp, min = 6.dp)),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp))) {
                 Text(
                     text = "MENU PRINCIPAL",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 2.8.sp,
+                        letterSpacing = (2.8f * metrics.uiScale).coerceIn(0.8f, 3.0f).sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = StealthEmerald,
@@ -909,18 +962,22 @@ private fun MainMenuOverlay(
                     text = "LÂMINA NEGRA",
                     style = MaterialTheme.typography.displaySmall.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 3.2.sp,
+                        letterSpacing = (3.2f * metrics.uiScale).coerceIn(0.8f, 3.4f).sp,
                     ),
                     color = AmberGold,
+                    maxLines = 2,
                 )
-                Text(
-                    text = "Desperte na praia sem memórias e desvende os segredos da Floresta Labirinto.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ParchmentWhite.copy(alpha = 0.78f),
-                )
+                if (!metrics.isUltraShortH) {
+                    Text(
+                        text = "Desperte na praia sem memórias e desvende os segredos da Floresta Labirinto.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ParchmentWhite.copy(alpha = 0.78f),
+                        maxLines = 2,
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(metrics.s(4.dp, min = 2.dp)))
 
             // 1. História (inicia com a abertura cinematográfica na praia + flashback!)
             MenuOptionCard(
@@ -978,20 +1035,23 @@ private fun MainMenuOverlay(
             color = ParchmentWhite.copy(alpha = 0.56f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
+                .padding(horizontal = metrics.padH, vertical = metrics.s(4.dp, min = 2.dp))
                 .testTag("title_version_footer"),
         )
 
         if (showGamepadFocus) {
             Row(
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = metrics.padH, vertical = metrics.s(4.dp, min = 2.dp)),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
             ) {
                 Icon(
                     imageVector = Icons.Default.SportsEsports,
                     contentDescription = null,
                     tint = Color(0xFF52F2FF),
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(metrics.s(14.dp, min = 10.dp)),
                 )
                 Text(
                     text = "Controle Ativo",
@@ -1014,6 +1074,8 @@ private fun MenuOptionCard(
     tag: String,
     onClick: () -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
+    val shape = RoundedCornerShape(metrics.corner(14.dp))
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.03f else 1.0f,
         animationSpec = tween(140, easing = FastOutSlowInEasing),
@@ -1026,7 +1088,7 @@ private fun MenuOptionCard(
             focused -> BarkSurface.copy(alpha = 0.96f)
             else -> ObsidianVoid.copy(alpha = 0.72f)
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         border = if (isPrimary) {
             if (focused) BorderStroke(2.dp, Color.White) else null
         } else {
@@ -1038,15 +1100,18 @@ private fun MenuOptionCard(
         shadowElevation = if (isPrimary || focused) 8.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = metrics.buttonHeight)
             .scale(scale)
-            .gamepadFocusHighlight(focused, RoundedCornerShape(14.dp), if (isPrimary) Color.White else GamepadFocusCyan)
+            .gamepadFocusHighlight(focused, shape, if (isPrimary) Color.White else GamepadFocusCyan)
             .testTag(tag),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = metrics.s(16.dp, min = 9.dp),
+                    vertical = metrics.s(10.dp, min = 5.dp),
+                ),
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1054,23 +1119,27 @@ private fun MenuOptionCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (isPrimary) IronDark else accent,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(metrics.s(22.dp, min = 15.dp)),
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(metrics.s(12.dp, min = 6.dp)))
             Column {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp,
+                        letterSpacing = (1.4f * metrics.uiScale).coerceIn(0.4f, 1.5f).sp,
                     ),
                     color = if (isPrimary) IronDark else accent,
+                    maxLines = 1,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isPrimary) IronDark.copy(alpha = 0.78f) else AshMuted,
-                )
+                if (!metrics.isUltraShortH) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isPrimary) IronDark.copy(alpha = 0.78f) else AshMuted,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

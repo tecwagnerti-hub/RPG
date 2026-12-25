@@ -57,22 +57,23 @@ fun GamepadGlyphChip(
     accent: Color = AmberGlow,
     modifier: Modifier = Modifier,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
     ) {
         Box(
             modifier = Modifier
-                .background(accent.copy(alpha = 0.22f), RoundedCornerShape(5.dp))
-                .border(1.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(5.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .background(accent.copy(alpha = 0.22f), RoundedCornerShape(metrics.corner(5.dp)))
+                .border(1.dp, accent.copy(alpha = 0.9f), RoundedCornerShape(metrics.corner(5.dp)))
+                .padding(horizontal = metrics.s(6.dp, min = 3.dp), vertical = metrics.s(2.dp, min = 1.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = button,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
+                    fontSize = metrics.sp(9.5f, min = 6.5f),
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.4.sp,
                 ),
@@ -83,7 +84,7 @@ fun GamepadGlyphChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
+                    fontSize = metrics.sp(10f, min = 7f),
                     fontWeight = FontWeight.Medium,
                 ),
                 color = ParchmentWhite.copy(alpha = 0.88f),
@@ -99,15 +100,19 @@ fun GamepadHintBar(
     modifier: Modifier = Modifier,
     accent: Color = GamepadFocusCyan,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = IronDark.copy(alpha = 0.84f),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(metrics.corner(20.dp)),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(
+                horizontal = metrics.s(10.dp, min = 5.dp),
+                vertical = metrics.s(5.dp, min = 2.dp),
+            ),
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             hints.forEach { (btn, lbl) ->

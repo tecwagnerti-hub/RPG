@@ -186,6 +186,7 @@ fun OptionsScreen(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -197,14 +198,17 @@ fun OptionsScreen(
             )
             .clickable(onClick = onDismiss)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.padH, vertical = metrics.padV),
         contentAlignment = Alignment.Center,
     ) {
         val isCompactW = maxWidth < 480.dp
+        val isUltraNarrowTabs = maxWidth < 430.dp || metrics.isUltraNarrowW
         val isShortH = maxHeight < 420.dp
+        val panelPad = metrics.s(16.dp, min = 8.dp)
+        val panelGap = metrics.s(12.dp, min = 6.dp)
         Surface(
             color = BarkSurface.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(metrics.corner(18.dp)),
             border = BorderStroke(1.5.dp, AmberGold.copy(alpha = 0.65f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -215,13 +219,13 @@ fun OptionsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(if (isCompactW || isShortH) 12.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isShortH) 8.dp else 12.dp),
+                    .padding(panelPad),
+                verticalArrangement = Arrangement.spacedBy(panelGap),
             ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -229,33 +233,35 @@ fun OptionsScreen(
                             text = "OPÇÕES",
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.0.sp,
+                                letterSpacing = (2.0f * metrics.uiScale).coerceIn(0.6f, 2.2f).sp,
                             ),
                             color = AmberGold,
                             maxLines = 1,
                         )
-                        Text(
-                            text = "Ajuste desempenho gráfico, áudio e controles ao seu dispositivo",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AshMuted,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
+                        if (!metrics.isUltraShortH) {
+                            Text(
+                                text = "Ajuste desempenho gráfico, áudio e controles ao seu dispositivo",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AshMuted,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
                         Surface(
                             onClick = { onUpdateSettings(GameSettings()) },
                             color = StoneSurfaceHigh,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
                             border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.6f)),
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("options_reset_button"),
+                            modifier = Modifier.heightIn(min = metrics.buttonHeight).testTag("options_reset_button"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = if (isCompactW) 10.dp else 12.dp),
+                                modifier = Modifier.padding(horizontal = if (isCompactW) metrics.s(10.dp, min = 6.dp) else metrics.s(12.dp, min = 8.dp)),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
                             ) {
-                                Icon(Icons.Default.RestartAlt, contentDescription = "Padrão", tint = AshMuted, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.RestartAlt, contentDescription = "Padrão", tint = AshMuted, modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
                                 if (!isCompactW) {
                                     Text("Padrão", style = MaterialTheme.typography.labelMedium, color = ParchmentWhite, maxLines = 1)
                                 }
@@ -263,14 +269,19 @@ fun OptionsScreen(
                         }
                         Surface(
                             color = StoneSurfaceHigh,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
                             border = BorderStroke(1.dp, MistOutline),
                         ) {
                             IconButton(
                                 onClick = onDismiss,
-                                modifier = Modifier.testTag("options_close_button"),
+                                modifier = Modifier.size(metrics.iconButtonSize).testTag("options_close_button"),
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Fechar opções", tint = ParchmentWhite)
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Fechar opções",
+                                    tint = ParchmentWhite,
+                                    modifier = Modifier.size(metrics.s(20.dp, min = 14.dp)),
+                                )
                             }
                         }
                     }
@@ -279,44 +290,68 @@ fun OptionsScreen(
                 // Category Tabs
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.gap),
                 ) {
                     OptionsTab.entries.forEach { tab ->
                         val selected = tab == activeTab
                         Surface(
                             onClick = { activeTab = tab },
                             color = if (selected) AmberGold.copy(alpha = 0.22f) else IronDark.copy(alpha = 0.72f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(metrics.corner(12.dp)),
                             border = BorderStroke(
                                 width = if (selected) 1.4.dp else 1.dp,
                                 color = if (selected) AmberGold else MistOutline.copy(alpha = 0.45f),
                             ),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = metrics.buttonHeight)
                                 .testTag("options_tab_${tab.name.lowercase()}"),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = null,
-                                    tint = if (selected) AmberGlow else AshMuted,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    ),
-                                    color = if (selected) AmberGlow else ParchmentWhite,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                )
+                            if (isUltraNarrowTabs) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = metrics.s(6.dp, min = 3.dp)),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = null,
+                                        tint = if (selected) AmberGlow else AshMuted,
+                                        modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)),
+                                    )
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (selected) AmberGlow else ParchmentWhite,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = metrics.s(10.dp, min = 6.dp), vertical = metrics.s(8.dp, min = 4.dp)),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = null,
+                                        tint = if (selected) AmberGlow else AshMuted,
+                                        modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)),
+                                    )
+                                    Spacer(modifier = Modifier.width(metrics.s(6.dp, min = 3.dp)))
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (selected) AmberGlow else ParchmentWhite,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -327,8 +362,8 @@ fun OptionsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .background(IronDark.copy(alpha = 0.56f), RoundedCornerShape(14.dp))
-                        .padding(14.dp),
+                        .background(IronDark.copy(alpha = 0.56f), RoundedCornerShape(metrics.corner(14.dp)))
+                        .padding(metrics.s(14.dp, min = 7.dp)),
                 ) {
                     AnimatedContent(
                         targetState = activeTab,
@@ -339,7 +374,7 @@ fun OptionsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
                         ) {
                             when (tab) {
                                 OptionsTab.GRAPHICS -> GraphicsOptionsContent(
@@ -374,42 +409,45 @@ private fun GraphicsOptionsContent(
     onSelectPreset: (GraphicsPreset) -> Unit,
     onUpdate: (GameSettings) -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
     SectionLabel("Perfil Gráfico")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .gamepadFocusHighlight(focusedRow == 0, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.01f)
+            .gamepadFocusHighlight(focusedRow == 0, RoundedCornerShape(metrics.corner(12.dp)), GamepadFocusCyan, scaleWhenFocused = 1.01f)
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap),
     ) {
         GraphicsPreset.entries.forEach { preset ->
             val selected = settings.graphicsPreset == preset
             Surface(
                 onClick = { onSelectPreset(preset) },
                 color = if (selected) AmberGold.copy(alpha = 0.24f) else StoneSurfaceHigh.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(metrics.corner(12.dp)),
                 border = BorderStroke(
                     width = if (selected) 1.5.dp else 1.dp,
                     color = if (selected) AmberGold else MistOutline.copy(alpha = 0.5f),
                 ),
                 modifier = Modifier
-                    .widthIn(min = 136.dp)
-                    .heightIn(min = 56.dp)
+                    .widthIn(min = metrics.s(136.dp, min = 86.dp))
+                    .heightIn(min = metrics.buttonHeight)
                     .testTag("preset_${preset.name.lowercase()}"),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(8.dp, min = 4.dp)),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
                         text = preset.label,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = if (selected) AmberGlow else ParchmentWhite,
+                        maxLines = 1,
                     )
                     Text(
                         text = "${(preset.renderScale * 100).roundToInt()}% • ${preset.farDrawDistance.roundToInt()}m",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (selected) ParchmentWhite.copy(alpha = 0.85f) else AshMuted,
+                        maxLines = 1,
                     )
                 }
             }
@@ -616,21 +654,22 @@ private fun OptionSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     focused: Boolean = false,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         onClick = { onCheckedChange(!checked) },
         color = StoneSurfaceHigh.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(metrics.corner(12.dp)),
         border = BorderStroke(
             width = if (focused) 2.dp else 1.dp,
             color = if (focused) GamepadFocusCyan else MistOutline.copy(alpha = 0.4f),
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .gamepadFocusHighlight(focused, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.01f),
+            .heightIn(min = metrics.buttonHeight)
+            .gamepadFocusHighlight(focused, RoundedCornerShape(metrics.corner(12.dp)), GamepadFocusCyan, scaleWhenFocused = 1.01f),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(8.dp, min = 4.dp)),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -638,7 +677,7 @@ private fun OptionSwitchRow(
                 Text(text = title, style = MaterialTheme.typography.bodyMedium, color = ParchmentWhite)
                 Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = AshMuted)
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(metrics.s(12.dp, min = 6.dp)))
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
@@ -661,34 +700,40 @@ private fun <T> OptionChipRow(
     onSelect: (T) -> Unit,
     focused: Boolean = false,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .gamepadFocusHighlight(focused, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.01f)
+            .gamepadFocusHighlight(focused, RoundedCornerShape(metrics.corner(12.dp)), GamepadFocusCyan, scaleWhenFocused = 1.01f)
             .padding(if (focused) 4.dp else 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap),
     ) {
         items.forEach { item ->
             val isSel = item == selected
             Surface(
                 onClick = { onSelect(item) },
                 color = if (isSel) AmberGold.copy(alpha = 0.24f) else StoneSurfaceHigh.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(metrics.corner(10.dp)),
                 border = BorderStroke(
                     width = if (isSel) 1.4.dp else 1.dp,
                     color = if (isSel) AmberGold else MistOutline.copy(alpha = 0.42f),
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = metrics.buttonHeight),
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 4.dp), vertical = metrics.s(6.dp, min = 3.dp)),
+                ) {
                     Text(
                         text = labelOf(item),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
                         ),
                         color = if (isSel) AmberGlow else ParchmentWhite,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
             }

@@ -1227,12 +1227,12 @@ class ForestRpgRenderer(
     }
 
     private fun adaptiveVerticalFov(baseVerticalFovDeg: Float, aspect: Float): Float {
-        val safeAspect = aspect.coerceAtLeast(0.45f)
+        val safeAspect = aspect.coerceAtLeast(0.40f)
         if (safeAspect >= 1.45f) return baseVerticalFovDeg
-        // Keep horizontal field of view comfortable when resized into square or portrait pop-up windows
+        // Keep horizontal field of view comfortable when resized into square, split-screen, or portrait windows
         val targetHalfHorizRad = Math.toRadians((baseVerticalFovDeg * 0.78f).toDouble())
         val vFovRad = 2.0 * kotlin.math.atan(kotlin.math.tan(targetHalfHorizRad) / safeAspect)
-        return Math.toDegrees(vFovRad).toFloat().coerceIn(baseVerticalFovDeg, 82f)
+        return Math.toDegrees(vFovRad).toFloat().coerceIn(baseVerticalFovDeg, 90f)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {

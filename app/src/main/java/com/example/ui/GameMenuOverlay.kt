@@ -204,20 +204,21 @@ fun GameMenuOverlay(
             )
         }
 
+        val metrics = LocalGameUiMetrics.current
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            val isNarrow = maxWidth < 600.dp
+            val isNarrow = maxWidth < 620.dp || metrics.isPortrait
             val isShort = maxHeight < 420.dp
-            val padH = if (isNarrow) 8.dp else 14.dp
-            val padV = if (isShort) 6.dp else 10.dp
+            val padH = if (isNarrow) metrics.padH else metrics.s(14.dp, min = 8.dp)
+            val padV = if (isShort) metrics.s(6.dp, min = 4.dp) else metrics.padV
 
             val contentStage: @Composable (Modifier) -> Unit = { stageMod ->
                 Surface(
                     color = Color(0xCC111615),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(metrics.corner(16.dp)),
                     border = BorderStroke(
                         width = if (showGamepadFocus && !railFocused) 1.6.dp else 1.dp,
                         color = if (showGamepadFocus && !railFocused) GamepadFocusCyan.copy(alpha = 0.72f) else AmberGold.copy(alpha = 0.34f),
@@ -227,7 +228,7 @@ fun GameMenuOverlay(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(if (isNarrow || isShort) 10.dp else 14.dp),
+                            .padding(if (isNarrow || isShort) metrics.s(10.dp, min = 6.dp) else metrics.s(14.dp, min = 8.dp)),
                     ) {
                         val contentNav = navEnabled && !railFocused
                         when (activeTab) {
@@ -286,7 +287,7 @@ fun GameMenuOverlay(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = padH, vertical = padV),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 8.dp)),
                 ) {
                     // Left Vertical JRPG Navigation Rail + Hero Status Crest
                     MenuSideRail(
@@ -302,7 +303,7 @@ fun GameMenuOverlay(
                         onOpenSaveSlots = onOpenSaveSlots,
                         onOpenOptions = onOpenOptions,
                         modifier = Modifier
-                            .width(184.dp)
+                            .width(metrics.s(184.dp, min = 136.dp))
                             .fillMaxHeight(),
                     )
                     contentStage(Modifier.weight(1f).fillMaxHeight())
@@ -322,91 +323,122 @@ private fun CompactMenuTopBar(
     onRestart: () -> Unit,
     onResume: () -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
+    val btnSz = metrics.iconButtonSize
+    val icSz = metrics.s(18.dp, min = 13.dp)
+    val twoRowHeader = metrics.width < 420.dp
+
+    val heroInfoBlock: @Composable (Modifier) -> Unit = { mod ->
+        Row(
+            modifier = mod,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp)),
+        ) {
+            BerserkerCrest(modifier = Modifier.size(metrics.s(28.dp, min = 20.dp)))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "KAEL · Nv.${stats.level}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = AmberGlow,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "PV ${stats.hp}/${stats.maxHp} · MP ${stats.mp}/${stats.maxMp}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ParchmentWhite.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    val actionButtonsBlock: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                onClick = onOpenSaveSlots,
+                shape = RoundedCornerShape(metrics.corner(8.dp)),
+                color = Color(0xFF16343A).copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, Color(0xFF52F2FF).copy(alpha = 0.7f)),
+                modifier = Modifier.size(btnSz).testTag("menu_save_slots_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Save, contentDescription = "Salvar / Slots", tint = Color(0xFF52F2FF), modifier = Modifier.size(icSz))
+                }
+            }
+            Surface(
+                onClick = onOpenOptions,
+                shape = RoundedCornerShape(metrics.corner(8.dp)),
+                color = StoneSurfaceHigh.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
+                modifier = Modifier.size(btnSz).testTag("menu_options_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Settings, contentDescription = "Opções", tint = AmberGlow, modifier = Modifier.size(icSz))
+                }
+            }
+            Surface(
+                onClick = onRestart,
+                shape = RoundedCornerShape(metrics.corner(8.dp)),
+                color = BarkSurface.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.5f)),
+                modifier = Modifier.size(btnSz).testTag("pause_restart_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Reiniciar", tint = AshMuted, modifier = Modifier.size(icSz))
+                }
+            }
+            Surface(
+                onClick = onResume,
+                shape = RoundedCornerShape(metrics.corner(8.dp)),
+                color = AmberGold,
+                modifier = Modifier.size(btnSz).testTag("pause_resume_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = IronDark, modifier = Modifier.size(icSz))
+                }
+            }
+        }
+    }
+
     Surface(
         color = Color(0xD80E1211),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(metrics.corner(14.dp)),
         border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = metrics.s(8.dp, min = 5.dp), vertical = metrics.s(6.dp, min = 4.dp)),
+            verticalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp)),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                BerserkerCrest(modifier = Modifier.size(28.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "KAEL · Nv.${stats.level}",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = AmberGlow,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "PV ${stats.hp}/${stats.maxHp} · MP ${stats.mp}/${stats.maxMp}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ParchmentWhite.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            if (twoRowHeader) {
+                heroInfoBlock(Modifier.fillMaxWidth())
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    actionButtonsBlock()
                 }
-                Surface(
-                    onClick = onOpenSaveSlots,
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFF16343A).copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, Color(0xFF52F2FF).copy(alpha = 0.7f)),
-                    modifier = Modifier.size(48.dp).testTag("menu_save_slots_button"),
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp)),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Save, contentDescription = "Salvar / Slots", tint = Color(0xFF52F2FF), modifier = Modifier.size(18.dp))
-                    }
-                }
-                Surface(
-                    onClick = onOpenOptions,
-                    shape = RoundedCornerShape(8.dp),
-                    color = StoneSurfaceHigh.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
-                    modifier = Modifier.size(48.dp).testTag("menu_options_button"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Settings, contentDescription = "Opções", tint = AmberGlow, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Surface(
-                    onClick = onRestart,
-                    shape = RoundedCornerShape(8.dp),
-                    color = BarkSurface.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.5f)),
-                    modifier = Modifier.size(48.dp).testTag("pause_restart_button"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reiniciar", tint = AshMuted, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Surface(
-                    onClick = onResume,
-                    shape = RoundedCornerShape(8.dp),
-                    color = AmberGold,
-                    modifier = Modifier.size(48.dp).testTag("pause_resume_button"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = IronDark, modifier = Modifier.size(18.dp))
-                    }
+                    heroInfoBlock(Modifier.weight(1f))
+                    actionButtonsBlock()
                 }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
             ) {
                 MenuTab.entries.forEach { tab ->
                     val selected = tab == activeTab
                     Surface(
                         onClick = { onSelectTab(tab) },
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(metrics.corner(9.dp)),
                         color = if (selected) AmberGold.copy(alpha = 0.22f) else Color.Transparent,
                         border = BorderStroke(
                             width = if (selected) 1.2.dp else 1.dp,
@@ -414,11 +446,11 @@ private fun CompactMenuTopBar(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = metrics.buttonHeight)
                             .testTag("menu_tab_${tab.name.lowercase()}"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp),
+                            modifier = Modifier.padding(horizontal = metrics.s(6.dp, min = 3.dp)),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -426,9 +458,9 @@ private fun CompactMenuTopBar(
                                 imageVector = tab.icon,
                                 contentDescription = null,
                                 tint = if (selected) AmberGlow else AshMuted,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(metrics.s(15.dp, min = 11.dp)),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(metrics.s(4.dp, min = 2.dp)))
                             Text(
                                 text = tab.title,
                                 style = MaterialTheme.typography.labelMedium,
@@ -456,9 +488,10 @@ private fun MenuSideRail(
     onOpenOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = Color(0xD80E1211),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(metrics.corner(16.dp)),
         border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
         modifier = modifier,
     ) {
@@ -466,20 +499,20 @@ private fun MenuSideRail(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = metrics.s(12.dp, min = 7.dp), vertical = metrics.s(12.dp, min = 7.dp)),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 5.dp))) {
                 // Hero Crest + Level
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
                 ) {
-                    BerserkerCrest(modifier = Modifier.size(40.dp))
+                    BerserkerCrest(modifier = Modifier.size(metrics.s(40.dp, min = 26.dp)))
                     Column {
                         Text(
                             text = "KAEL",
-                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = (1.2f * metrics.uiScale).sp),
                             color = AmberGlow,
                         )
                         Text(
@@ -494,10 +527,10 @@ private fun MenuSideRail(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(metrics.corner(10.dp)))
                         .background(BarkSurface.copy(alpha = 0.55f))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                        .padding(horizontal = metrics.s(10.dp, min = 6.dp), vertical = metrics.s(8.dp, min = 5.dp)),
+                    verticalArrangement = Arrangement.spacedBy(metrics.s(5.dp, min = 3.dp)),
                 ) {
                     RailStatBar("PV", stats.hp, stats.maxHp, EmberCrimson)
                     RailStatBar("SP", stats.fury, stats.maxFury, AmberGold)
@@ -509,21 +542,27 @@ private fun MenuSideRail(
                         Text("ATQ ${stats.atk}", style = MaterialTheme.typography.labelSmall, color = AmberGlow)
                         Text("DEF ${stats.def}", style = MaterialTheme.typography.labelSmall, color = ParchmentWhite)
                     }
-                    Text(
-                        text = "Sem memória do passado nem do que o lançou do penhasco. Uma energia obscura dorme em seu interior.",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.8.sp, lineHeight = 11.5.sp),
-                        color = ParchmentWhite.copy(alpha = 0.62f),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+                    if (!metrics.isShortH) {
+                        Text(
+                            text = "Sem memória do passado nem do que o lançou do penhasco. Uma energia obscura dorme em seu interior.",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = metrics.sp(8.8f, min = 7.0f),
+                                lineHeight = metrics.sp(11.5f, min = 9.0f),
+                            ),
+                            color = ParchmentWhite.copy(alpha = 0.62f),
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
 
                 // Navigation Tabs
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
                     MenuTab.entries.forEach { tab ->
                         val selected = tab == activeTab
+                        val shape = RoundedCornerShape(metrics.corner(10.dp))
                         Surface(
                             onClick = { onSelectTab(tab) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = shape,
                             color = if (selected) AmberGold.copy(alpha = 0.22f) else Color.Transparent,
                             border = BorderStroke(
                                 width = if (selected) 1.2.dp else 1.dp,
@@ -531,27 +570,29 @@ private fun MenuSideRail(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
-                                .gamepadFocusHighlight(focusedIndex == tab.ordinal, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f)
+                                .height(metrics.buttonHeight)
+                                .gamepadFocusHighlight(focusedIndex == tab.ordinal, shape, GamepadFocusCyan, scaleWhenFocused = 1.02f)
                                 .testTag("menu_tab_${tab.name.lowercase()}"),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = metrics.s(12.dp, min = 6.dp)),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
                             ) {
                                 Icon(
                                     imageVector = tab.icon,
                                     contentDescription = null,
                                     tint = if (selected) AmberGlow else AshMuted,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)),
                                 )
                                 Text(
                                     text = tab.title,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = if (selected) AmberGlow else ParchmentWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -560,16 +601,17 @@ private fun MenuSideRail(
             }
 
             // Footer Actions
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp))) {
+                val actionShape = RoundedCornerShape(metrics.corner(10.dp))
                 Surface(
                     onClick = onOpenSaveSlots,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = actionShape,
                     color = Color(0xFF16343A).copy(alpha = 0.85f),
                     border = BorderStroke(1.dp, Color(0xFF52F2FF).copy(alpha = 0.7f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .gamepadFocusHighlight(focusedIndex == 3, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f)
+                        .height(metrics.buttonHeight)
+                        .gamepadFocusHighlight(focusedIndex == 3, actionShape, GamepadFocusCyan, scaleWhenFocused = 1.02f)
                         .testTag("menu_save_slots_button"),
                 ) {
                     Row(
@@ -577,20 +619,20 @@ private fun MenuSideRail(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null, tint = Color(0xFF52F2FF), modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Salvar / Slots", style = MaterialTheme.typography.labelLarge, color = Color(0xFF52F2FF), fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Save, contentDescription = null, tint = Color(0xFF52F2FF), modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                        Spacer(modifier = Modifier.width(metrics.s(6.dp, min = 3.dp)))
+                        Text("Salvar / Slots", style = MaterialTheme.typography.labelLarge, color = Color(0xFF52F2FF), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 Surface(
                     onClick = onOpenOptions,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = actionShape,
                     color = StoneSurfaceHigh.copy(alpha = 0.72f),
                     border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .gamepadFocusHighlight(focusedIndex == 4, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f)
+                        .height(metrics.buttonHeight)
+                        .gamepadFocusHighlight(focusedIndex == 4, actionShape, GamepadFocusCyan, scaleWhenFocused = 1.02f)
                         .testTag("menu_options_button"),
                 ) {
                     Row(
@@ -598,53 +640,53 @@ private fun MenuSideRail(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.Settings, contentDescription = null, tint = AmberGlow, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Opções", style = MaterialTheme.typography.labelLarge, color = ParchmentWhite, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Settings, contentDescription = null, tint = AmberGlow, modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)))
+                        Spacer(modifier = Modifier.width(metrics.s(6.dp, min = 3.dp)))
+                        Text("Opções", style = MaterialTheme.typography.labelLarge, color = ParchmentWhite, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 4.dp)),
                 ) {
-                Surface(
-                    onClick = onRestart,
-                    shape = RoundedCornerShape(10.dp),
-                    color = BarkSurface.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .gamepadFocusHighlight(focusedIndex == 5, RoundedCornerShape(10.dp), GamepadFocusCyan, scaleWhenFocused = 1.04f)
-                        .testTag("pause_restart_button"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reiniciar", tint = AshMuted, modifier = Modifier.size(20.dp))
-                    }
-                }
-                Surface(
-                    onClick = onResume,
-                    shape = RoundedCornerShape(10.dp),
-                    color = AmberGold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .gamepadFocusHighlight(focusedIndex == 6, RoundedCornerShape(10.dp), Color.White, scaleWhenFocused = 1.03f)
-                        .testTag("pause_resume_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        onClick = onRestart,
+                        shape = actionShape,
+                        color = BarkSurface.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MistOutline.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .size(metrics.iconButtonSize)
+                            .gamepadFocusHighlight(focusedIndex == 5, actionShape, GamepadFocusCyan, scaleWhenFocused = 1.04f)
+                            .testTag("pause_restart_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = IronDark, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Voltar", style = MaterialTheme.typography.labelLarge, color = IronDark, fontWeight = FontWeight.Bold)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Reiniciar", tint = AshMuted, modifier = Modifier.size(metrics.s(20.dp, min = 14.dp)))
+                        }
+                    }
+                    Surface(
+                        onClick = onResume,
+                        shape = actionShape,
+                        color = AmberGold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(metrics.buttonHeight)
+                            .gamepadFocusHighlight(focusedIndex == 6, actionShape, Color.White, scaleWhenFocused = 1.03f)
+                            .testTag("pause_resume_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = IronDark, modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)))
+                            Spacer(modifier = Modifier.width(metrics.s(4.dp, min = 2.dp)))
+                            Text("Voltar", style = MaterialTheme.typography.labelLarge, color = IronDark, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
             }
         }
     }
-}
 }
 
 @Composable

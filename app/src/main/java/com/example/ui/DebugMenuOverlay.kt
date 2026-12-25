@@ -79,51 +79,55 @@ fun SecretDebugFab(
     modifier: Modifier = Modifier,
 ) {
     val inBattle = phase == GamePhase.BATTLE_INTRO || phase == GamePhase.BATTLE
+    val metrics = LocalGameUiMetrics.current
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        val compact = maxWidth < 560.dp
+        val compact = maxWidth < 560.dp || metrics.isPortrait
         val startPad = when {
             inBattle -> 0.dp
-            compact -> 8.dp
-            else -> 96.dp
+            compact -> metrics.padH
+            else -> metrics.s(96.dp, min = 56.dp)
         }
         val endPad = when {
             !inBattle -> 0.dp
-            compact -> 8.dp
-            else -> 172.dp
+            compact -> metrics.padH
+            else -> metrics.s(172.dp, min = 104.dp)
         }
-        val topPad = if (compact) 58.dp else 8.dp
+        val topPad = if (compact) metrics.buttonHeight + metrics.padV + metrics.s(8.dp, min = 4.dp) else metrics.padV
         Surface(
             onClick = onClick,
             color = IronDark.copy(alpha = 0.88f),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(metrics.corner(10.dp)),
             border = BorderStroke(1.5.dp, DebugCyan.copy(alpha = 0.85f)),
             modifier = Modifier
                 .align(if (inBattle) Alignment.TopEnd else Alignment.TopStart)
                 .padding(start = startPad, end = endPad, top = topPad)
-                .heightIn(min = 48.dp)
+                .heightIn(min = metrics.buttonHeight)
                 .testTag("secret_debug_button")
                 .semantics { contentDescription = "Abrir menu de debug" },
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(
+                    horizontal = metrics.s(12.dp, min = 7.dp),
+                    vertical = metrics.s(8.dp, min = 4.dp),
+                ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
             ) {
                 Icon(
                     imageVector = Icons.Default.Build,
                     contentDescription = null,
                     tint = DebugCyan,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)),
                 )
                 Text(
                     text = "DBG",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
+                        letterSpacing = (1f * metrics.uiScale).coerceIn(0.3f, 1.1f).sp,
                     ),
                     color = DebugCyan,
                 )
@@ -154,6 +158,8 @@ fun DebugMenuOverlay(
     onClose: () -> Unit,
 ) {
     val inBattle = hud.phase == GamePhase.BATTLE_INTRO || hud.phase == GamePhase.BATTLE
+    val metrics = LocalGameUiMetrics.current
+    val compactHeader = metrics.isPortrait || metrics.width < 520.dp
 
     Box(
         modifier = Modifier
@@ -161,12 +167,12 @@ fun DebugMenuOverlay(
             .background(ObsidianVoid.copy(alpha = 0.72f))
             .clickable(onClick = onClose)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = metrics.padH, vertical = metrics.padV),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             color = BarkSurface.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(metrics.corner(14.dp)),
             border = BorderStroke(1.5.dp, DebugCyan.copy(alpha = 0.75f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -175,68 +181,95 @@ fun DebugMenuOverlay(
         ) {
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .padding(horizontal = metrics.s(18.dp, min = 9.dp), vertical = metrics.s(14.dp, min = 8.dp))
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.s(12.dp, min = 6.dp)),
             ) {
                 // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                val titleBlock = @Composable { mod: Modifier ->
                     Row(
+                        modifier = mod,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 5.dp)),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Build,
                             contentDescription = null,
                             tint = DebugCyan,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(metrics.s(20.dp, min = 15.dp)),
                         )
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "PAINEL DEBUG",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.4.sp,
+                                    letterSpacing = (1.4f * metrics.uiScale).coerceIn(0.4f, 1.5f).sp,
                                 ),
                                 color = DebugCyan,
+                                maxLines = 1,
                             )
                             Text(
                                 text = "Fase: ${hud.phase.name} • Zona: ${hud.worldZone.name} • Monstros: ${hud.monstersAlive}/${hud.monstersTotal} (Nv.${hud.debugMonsterLevel}/99) • Herói Nv.${hud.stats.level}/99",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AshMuted,
+                                maxLines = 2,
                             )
                         }
                     }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                }
+                val headerButtons = @Composable {
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
                             onClick = onHideDebug,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(metrics.corner(8.dp)),
                             border = BorderStroke(1.dp, MistOutline),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = metrics.s(12.dp, min = 8.dp),
+                                vertical = metrics.s(6.dp, min = 3.dp),
+                            ),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = metrics.buttonHeight)
                                 .testTag("debug_hide_button"),
                         ) {
-                            Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = AshMuted, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ocultar", color = AshMuted, style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = AshMuted, modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)))
+                            Spacer(modifier = Modifier.width(metrics.s(6.dp, min = 3.dp)))
+                            Text("Ocultar", color = AshMuted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                         Surface(
                             color = StoneSurfaceHigh,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(metrics.corner(10.dp)),
                             border = BorderStroke(1.dp, MistOutline),
                         ) {
                             IconButton(
                                 onClick = onClose,
-                                modifier = Modifier.testTag("debug_close_button"),
+                                modifier = Modifier.size(metrics.iconButtonSize).testTag("debug_close_button"),
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "Fechar debug", tint = ParchmentWhite)
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Fechar debug",
+                                    tint = ParchmentWhite,
+                                    modifier = Modifier.size(metrics.s(20.dp, min = 14.dp)),
+                                )
                             }
                         }
+                    }
+                }
+
+                if (compactHeader) {
+                    Column(verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        titleBlock(Modifier.fillMaxWidth())
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            headerButtons()
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        titleBlock(Modifier.weight(1f))
+                        headerButtons()
                     }
                 }
 
@@ -479,6 +512,7 @@ private fun DebugActionChip(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -487,32 +521,36 @@ private fun DebugActionChip(
             selected -> accent.copy(alpha = 0.24f)
             else -> IronDark.copy(alpha = 0.90f)
         },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(metrics.corner(8.dp)),
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
             color = if (enabled) accent.copy(alpha = if (selected) 1f else 0.80f) else MistOutline.copy(alpha = 0.4f),
         ),
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = metrics.buttonHeight)
             .testTag(tag),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(
+                horizontal = metrics.s(12.dp, min = 7.dp),
+                vertical = metrics.s(8.dp, min = 4.dp),
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (enabled) accent else AshMuted.copy(alpha = 0.5f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(metrics.s(16.dp, min = 12.dp)),
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = if (enabled) ParchmentWhite else AshMuted.copy(alpha = 0.5f),
+                maxLines = 1,
             )
         }
     }

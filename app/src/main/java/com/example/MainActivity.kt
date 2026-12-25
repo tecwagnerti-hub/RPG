@@ -117,8 +117,11 @@ class MainActivity : ComponentActivity(), InputManager.InputDeviceListener {
                                 lastFixedH = 0
                             }
                         } else {
-                            val targetW = ((vw * scale).toInt().coerceAtLeast(320) and 1.inv()).coerceAtLeast(320)
-                            val targetH = ((vh * scale).toInt().coerceAtLeast(180) and 1.inv()).coerceAtLeast(180)
+                            val isPortraitView = vh > vw
+                            val minW = if (isPortraitView) 180 else 320
+                            val minH = if (isPortraitView) 320 else 180
+                            val targetW = ((vw * scale).toInt().coerceAtLeast(minW) and 1.inv()).coerceAtLeast(minW)
+                            val targetH = ((vh * scale).toInt().coerceAtLeast(minH) and 1.inv()).coerceAtLeast(minH)
                             if (!isUsingFixedSize || targetW != lastFixedW || targetH != lastFixedH) {
                                 holder.setFixedSize(targetW, targetH)
                                 isUsingFixedSize = true

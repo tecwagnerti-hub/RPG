@@ -35,14 +35,16 @@ import kotlin.math.sin
 fun ObjectiveCompass(
     angleRad: Float,
     modifier: Modifier = Modifier,
+    sizeDp: androidx.compose.ui.unit.Dp = LocalGameUiMetrics.current.compassSize,
 ) {
+    val metrics = LocalGameUiMetrics.current
     Box(
         modifier = modifier
-            .size(66.dp)
+            .size(sizeDp)
             .clip(CircleShape)
             .background(IronDark.copy(alpha = 0.78f))
-            .border(1.5.dp, AmberGold.copy(alpha = 0.58f), CircleShape)
-            .padding(5.dp)
+            .border((1.5f * metrics.uiScale.coerceIn(0.65f, 1.1f)).dp, AmberGold.copy(alpha = 0.58f), CircleShape)
+            .padding((5f * metrics.uiScale.coerceIn(0.55f, 1.0f)).dp)
             .semantics { contentDescription = "Bússola" },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

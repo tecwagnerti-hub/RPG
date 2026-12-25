@@ -60,10 +60,19 @@ fun SuperCutInOverlay(
     val exitT = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
     val easeOut = 1f - (1f - enterT) * (1f - enterT) * (1f - enterT)
     val easeIn = exitT * exitT
-    val bandSlidePx = ((1f - easeOut) * -1200f) + (easeIn * 1400f)
+    val metrics = LocalGameUiMetrics.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val widthPx = with(density) { metrics.width.toPx() }.coerceAtLeast(240f)
+    val bannerHeight = (metrics.height * if (cutIn.isUltimate) {
+        if (metrics.isPortrait) 0.28f else 0.56f
+    } else {
+        if (metrics.isPortrait) 0.24f else 0.48f
+    }).coerceIn(88.dp, if (cutIn.isUltimate) 280.dp else 230.dp)
+    val bandSlidePx = ((1f - easeOut) * -widthPx * 1.15f) + (easeIn * widthPx * 1.25f)
     val bandAlpha = ((enterT * 1.4f).coerceAtMost(1f)) * (1f - easeIn)
     val flashAlpha = if (p < 0.14f) (1f - p / 0.14f) * 0.78f else 0f
     val artScale = 1.04f + p * 0.08f + (if (cutIn.isUltimate) sin(p * 18f) * 0.008f else 0f)
+    val tiltDeg = if (metrics.isPortrait) -7.0f else -5.5f
 
     Box(
         modifier = modifier
@@ -90,11 +99,11 @@ fun SuperCutInOverlay(
         // Dramatic tilted MvC super banner cutting diagonally across the screen
         Box(
             modifier = Modifier
-                .fillMaxWidth(1.18f)
-                .height(if (cutIn.isUltimate) 248.dp else 206.dp)
+                .fillMaxWidth(if (metrics.isPortrait) 1.28f else 1.18f)
+                .height(bannerHeight)
                 .graphicsLayer {
                     translationX = bandSlidePx
-                    rotationZ = -5.5f
+                    rotationZ = tiltDeg
                     alpha = bandAlpha
                 }
                 .background(
@@ -193,18 +202,19 @@ fun SuperCutInOverlay(
             }
 
             // Sharp fiery / cyan edge accent strips
+            val stripH = (6f * metrics.uiScale).coerceIn(2.5f, 7f).dp
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(stripH)
                     .background(Brush.horizontalGradient(listOf(accent, Color.White, secondary))),
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(stripH)
                     .background(Brush.horizontalGradient(listOf(secondary, Color.White, accent))),
             )
 
@@ -212,23 +222,30 @@ fun SuperCutInOverlay(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 52.dp, end = 24.dp)
-                    .offset { IntOffset(((1f - easeOut) * -60f).roundToInt(), 0) },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(
+                        start = metrics.s(52.dp, min = 18.dp, max = 64.dp),
+                        end = metrics.s(24.dp, min = 10.dp, max = 32.dp),
+                    )
+                    .offset { IntOffset(((1f - easeOut) * -widthPx * 0.08f).roundToInt(), 0) },
+                verticalArrangement = Arrangement.spacedBy(metrics.s(4.dp, min = 2.dp)),
             ) {
                 if (cutIn.subtitle.isNotBlank()) {
                     Surface(
                         color = accent.copy(alpha = 0.90f),
-                        shape = RoundedCornerShape(4.dp),
+                        shape = RoundedCornerShape(metrics.corner(4.dp)),
                     ) {
                         Text(
                             text = cutIn.subtitle,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 1.6.sp,
+                                letterSpacing = (1.6f * metrics.fontScale).sp,
                             ),
                             color = Color.Black,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            maxLines = 1,
+                            modifier = Modifier.padding(
+                                horizontal = metrics.s(8.dp, min = 4.dp),
+                                vertical = metrics.s(2.dp, min = 1.dp),
+                            ),
                         )
                     }
                 }
@@ -237,15 +254,16 @@ fun SuperCutInOverlay(
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
-                        fontSize = if (cutIn.isUltimate) 34.sp else 28.sp,
-                        letterSpacing = 1.4.sp,
+                        fontSize = metrics.sp(if (cutIn.isUltimate) 34f else 28f, min = 14f, max = 38f),
+                        letterSpacing = (1.4f * metrics.fontScale).sp,
                         shadow = Shadow(
                             color = Color.Black,
-                            offset = Offset(4f, 5f),
-                            blurRadius = 10f,
+                            offset = Offset(4f * metrics.uiScale, 5f * metrics.uiScale),
+                            blurRadius = 10f * metrics.uiScale,
                         ),
                     ),
                     color = Color.White,
+                    maxLines = 2,
                 )
             }
         }

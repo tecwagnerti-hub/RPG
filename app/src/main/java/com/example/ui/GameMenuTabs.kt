@@ -174,9 +174,10 @@ fun SkillsStageContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val metrics = LocalGameUiMetrics.current
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp))) {
         // Capsule page selector: SP • Arma | MP 1 | MP 2 | MP 3
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp))) {
             SkillPage.entries.forEach { p ->
                 val selected = p == page
                 val accent = if (p == SkillPage.SP) AmberGold else ManaSlateBlue
@@ -190,12 +191,12 @@ fun SkillsStageContent(
                             SkillPage.MP3 -> RpgCatalog.mpSkills.first { it.grade == 3 }.id
                         }
                     },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(metrics.corner(24.dp)),
                     color = if (selected) accent.copy(alpha = 0.24f) else BarkSurface.copy(alpha = 0.65f),
                     border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) accent else MistOutline.copy(alpha = 0.45f)),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("skill_page_${p.name.lowercase()}"),
+                    modifier = Modifier.weight(1f).height(metrics.buttonHeight).testTag("skill_page_${p.name.lowercase()}"),
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = metrics.s(4.dp, min = 2.dp))) {
                         Text(
                             text = p.label,
                             style = MaterialTheme.typography.labelLarge,
@@ -210,7 +211,7 @@ fun SkillsStageContent(
 
         // Main Split: Skill Grid + Inspector & Elemental Compass (stacked on narrow pop-ups)
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val narrowSkills = maxWidth < 460.dp
+            val narrowSkills = maxWidth < 460.dp || metrics.isPortrait
             val gridCols = if (narrowSkills) 1 else 2
             val skillsGrid: @Composable (Modifier) -> Unit = { gridMod ->
                 Column(
@@ -285,9 +286,10 @@ private fun SkillTileCard(
     val progress = if (unlocked) stats.starProgressOf(skill) else 0f
     val stars = RpgCatalog.computeFullStars(progress)
 
+    val metrics = LocalGameUiMetrics.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(metrics.corner(12.dp)),
         color = when {
             selected && unlocked -> accent.copy(alpha = 0.18f)
             selected -> StoneSurfaceHigh.copy(alpha = 0.72f)
@@ -298,7 +300,7 @@ private fun SkillTileCard(
             width = if (selected) 1.6.dp else 1.dp,
             color = if (selected) accent else accent.copy(alpha = if (unlocked) 0.42f else 0.25f),
         ),
-        modifier = modifier.height(82.dp),
+        modifier = modifier.height(metrics.s(82.dp, min = 54.dp)),
     ) {
         if (!unlocked) {
             // Locked SP weapon skills show NO hint of what they are!
@@ -383,18 +385,19 @@ private fun SkillInspectorPanel(
         else -> Color(skill.elements.firstOrNull()?.colorHex ?: 0xFF72EFDD)
     }
 
+    val metrics = LocalGameUiMetrics.current
     Surface(
         color = BarkSurface.copy(alpha = 0.72f),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(metrics.corner(14.dp)),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
         modifier = modifier,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(12.dp)
+                .padding(metrics.s(12.dp, min = 7.dp))
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.s(8.dp, min = 4.dp)),
         ) {
             if (!unlocked) {
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -518,7 +521,7 @@ private fun SkillInspectorPanel(
                             onClick = { onUseSkill(skill.id) },
                             enabled = canHeal,
                             colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = IronDark),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("use_skill_${skill.id}"),
+                            modifier = Modifier.fillMaxWidth().height(metrics.buttonHeight).testTag("use_skill_${skill.id}"),
                         ) {
                             Text("Conjurar Cura", fontWeight = FontWeight.Bold)
                         }
@@ -529,7 +532,7 @@ private fun SkillInspectorPanel(
             if (showElementCompass) {
                 ElementalAffinityCompass(
                     mastery = stats.elementMastery,
-                    modifier = Modifier.fillMaxWidth().height(112.dp),
+                    modifier = Modifier.fillMaxWidth().height(metrics.s(112.dp, min = 74.dp)),
                 )
             }
         }
@@ -740,8 +743,9 @@ fun BagStageContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val metrics = LocalGameUiMetrics.current
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp))) {
+        Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             BagPage.entries.forEach { p ->
                 val selected = p == page
                 Surface(
@@ -749,59 +753,59 @@ fun BagStageContent(
                         page = p
                         selectedId = if (p == BagPage.CONSUMABLES) RpgCatalog.CONSUMABLE_ELIXIR_ID else stats.drops.keys.firstOrNull().orEmpty()
                     },
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(metrics.corner(24.dp)),
                     color = if (selected) AmberGold.copy(alpha = 0.24f) else BarkSurface.copy(alpha = 0.65f),
                     border = BorderStroke(1.dp, if (selected) AmberGold else MistOutline.copy(alpha = 0.45f)),
-                    modifier = Modifier.height(48.dp).testTag("bag_tab_${p.name.lowercase()}"),
+                    modifier = Modifier.height(metrics.buttonHeight).testTag("bag_tab_${p.name.lowercase()}"),
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                        Text(p.label, style = MaterialTheme.typography.labelLarge, color = if (selected) AmberGlow else ParchmentWhite)
+                    Box(modifier = Modifier.padding(horizontal = metrics.s(22.dp, min = 10.dp)), contentAlignment = Alignment.Center) {
+                        Text(p.label, style = MaterialTheme.typography.labelLarge, color = if (selected) AmberGlow else ParchmentWhite, maxLines = 1)
                     }
                 }
             }
         }
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        val narrowBag = maxWidth < 460.dp
+        val narrowBag = maxWidth < 460.dp || metrics.isPortrait
         val bagGrid: @Composable (Modifier) -> Unit = { gridMod ->
             // Left Slot Grid
             Column(
                 modifier = gridMod.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.gap),
             ) {
                 if (items.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Diamond, contentDescription = null, tint = AshMuted, modifier = Modifier.size(34.dp))
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = metrics.s(28.dp, min = 12.dp)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                            Icon(Icons.Default.Diamond, contentDescription = null, tint = AshMuted, modifier = Modifier.size(metrics.s(34.dp, min = 22.dp)))
                             Text("Nenhum drop obtido ainda.", style = MaterialTheme.typography.titleSmall, color = AshMuted)
                             Text("Derrote monstros na floresta para reunir materiais e relíquias.", style = MaterialTheme.typography.bodySmall, color = AshMuted.copy(alpha = 0.72f), textAlign = TextAlign.Center)
                         }
                     }
                 } else {
                     items.chunked(if (narrowBag) 1 else 2).forEach { rowItems ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
                             rowItems.forEach { entry ->
                                 val selected = entry.id == activeItem?.id
                                 Surface(
                                     onClick = { selectedId = entry.id },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(metrics.corner(12.dp)),
                                     color = if (selected) entry.accent.copy(alpha = 0.18f) else BarkSurface.copy(alpha = 0.85f),
                                     border = BorderStroke(if (selected) 1.6.dp else 1.dp, if (selected) entry.accent else MistOutline.copy(alpha = 0.45f)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(if (narrowBag) 68.dp else 86.dp)
-                                        .gamepadFocusHighlight(contentFocused && selected, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f),
+                                        .height(if (narrowBag) metrics.s(64.dp, min = 44.dp) else metrics.s(86.dp, min = 56.dp))
+                                        .gamepadFocusHighlight(contentFocused && selected, RoundedCornerShape(metrics.corner(12.dp)), GamepadFocusCyan, scaleWhenFocused = 1.02f),
                                 ) {
-                                    Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.align(Alignment.CenterStart).padding(end = 28.dp)) {
+                                    Box(modifier = Modifier.fillMaxSize().padding(metrics.s(10.dp, min = 6.dp))) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)), modifier = Modifier.align(Alignment.CenterStart).padding(end = metrics.s(28.dp, min = 20.dp))) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(if (narrowBag) 36.dp else 42.dp)
+                                                    .size(if (narrowBag) metrics.s(36.dp, min = 24.dp) else metrics.s(42.dp, min = 28.dp))
                                                     .clip(CircleShape)
                                                     .background(entry.accent.copy(alpha = 0.18f)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Icon(entry.icon, contentDescription = null, tint = entry.accent, modifier = Modifier.size(if (narrowBag) 19.dp else 22.dp))
+                                                Icon(entry.icon, contentDescription = null, tint = entry.accent, modifier = Modifier.size(if (narrowBag) metrics.s(19.dp, min = 13.dp) else metrics.s(22.dp, min = 15.dp)))
                                             }
                                             Column {
                                                 Text(entry.name, style = MaterialTheme.typography.titleSmall, color = ParchmentWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -846,15 +850,15 @@ fun BagStageContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp))) {
                             Box(
                                 modifier = Modifier
-                                    .size(72.dp)
+                                    .size(metrics.s(72.dp, min = 42.dp))
                                     .clip(CircleShape)
                                     .background(Brush.radialGradient(listOf(activeItem.accent.copy(alpha = 0.34f), Color.Transparent))),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(activeItem.icon, contentDescription = null, tint = activeItem.accent, modifier = Modifier.size(36.dp))
+                                Icon(activeItem.icon, contentDescription = null, tint = activeItem.accent, modifier = Modifier.size(metrics.s(36.dp, min = 22.dp)))
                             }
                             Text(activeItem.name, style = MaterialTheme.typography.titleMedium, color = ParchmentWhite, textAlign = TextAlign.Center)
                             Text("Quantidade: ${activeItem.qty}", style = MaterialTheme.typography.labelMedium, color = activeItem.accent)
@@ -866,7 +870,7 @@ fun BagStageContent(
                                 onClick = { onUseConsumable(activeItem.id) },
                                 enabled = activeItem.canUse,
                                 colors = ButtonDefaults.buttonColors(containerColor = activeItem.accent, contentColor = IronDark),
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag(tag),
+                                modifier = Modifier.fillMaxWidth().height(metrics.buttonHeight).testTag(tag),
                             ) {
                                 Text("Usar", fontWeight = FontWeight.Bold)
                             }
@@ -981,8 +985,9 @@ fun EquipStageContent(
         }
     }
 
+    val metrics = LocalGameUiMetrics.current
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isCompactEquip = maxWidth < 500.dp
+        val isCompactEquip = maxWidth < 500.dp || metrics.isPortrait
         val dAtk = (activePreview?.bonusAtk ?: currentEquipped?.bonusAtk ?: 0) - (currentEquipped?.bonusAtk ?: 0)
         val dDef = (activePreview?.bonusDef ?: currentEquipped?.bonusDef ?: 0) - (currentEquipped?.bonusDef ?: 0)
 
@@ -1110,13 +1115,21 @@ fun EquipStageContent(
                                 OutlinedButton(
                                     onClick = { onEquipGear(selectedSlot, null); previewItem = null },
                                     border = BorderStroke(1.dp, MistOutline),
-                                    modifier = Modifier.height(48.dp).testTag("unequip_${item.id}"),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = metrics.s(12.dp, min = 7.dp),
+                                        vertical = metrics.s(4.dp, min = 2.dp),
+                                    ),
+                                    modifier = Modifier.height(metrics.buttonHeight).testTag("unequip_${item.id}"),
                                 ) { Text("Remover", maxLines = 1) }
                             } else {
                                 Button(
                                     onClick = { onEquipGear(selectedSlot, item.id); previewItem = null },
                                     colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = IronDark),
-                                    modifier = Modifier.height(48.dp).testTag("equip_${item.id}"),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = metrics.s(12.dp, min = 7.dp),
+                                        vertical = metrics.s(4.dp, min = 2.dp),
+                                    ),
+                                    modifier = Modifier.height(metrics.buttonHeight).testTag("equip_${item.id}"),
                                 ) { Text("Equipar", fontWeight = FontWeight.Bold, maxLines = 1) }
                             }
                         }
@@ -1150,25 +1163,27 @@ fun EquipStageContent(
 
 @Composable
 private fun EquipSlotNode(slot: EquipSlot, stats: PlayerStats, selected: Boolean, focused: Boolean = false, onClick: () -> Unit) {
+    val metrics = LocalGameUiMetrics.current
     val item = RpgCatalog.equipById(stats.equippedIdFor(slot))
+    val shape = RoundedCornerShape(metrics.corner(12.dp))
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = shape,
         color = if (selected) AmberGold.copy(alpha = 0.22f) else BarkSurface.copy(alpha = 0.86f),
         border = BorderStroke(if (focused) 2.2.dp else if (selected) 1.6.dp else 1.dp, if (focused) GamepadFocusCyan else if (selected) AmberGold else MistOutline.copy(alpha = 0.5f)),
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
-            .gamepadFocusHighlight(focused, RoundedCornerShape(12.dp), GamepadFocusCyan, scaleWhenFocused = 1.02f)
+            .height(metrics.s(72.dp, min = 50.dp))
+            .gamepadFocusHighlight(focused, shape, GamepadFocusCyan, scaleWhenFocused = 1.02f)
             .testTag("equip_slot_${slot.name.lowercase()}"),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = metrics.s(12.dp, min = 6.dp)),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(metrics.s(10.dp, min = 5.dp)),
         ) {
             Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).background(AmberGold.copy(alpha = 0.16f)),
+                modifier = Modifier.size(metrics.s(36.dp, min = 24.dp)).clip(CircleShape).background(AmberGold.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1180,11 +1195,11 @@ private fun EquipSlotNode(slot: EquipSlot, stats: PlayerStats, selected: Boolean
                     },
                     contentDescription = null,
                     tint = if (selected) AmberGlow else AmberGold,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(metrics.s(18.dp, min = 13.dp)),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(slot.displayName.uppercase(), style = MaterialTheme.typography.labelSmall, color = AmberGold)
+                Text(slot.displayName.uppercase(), style = MaterialTheme.typography.labelSmall, color = AmberGold, maxLines = 1)
                 Text(
                     text = item?.name ?: "Vazio",
                     style = MaterialTheme.typography.titleSmall,
@@ -1193,7 +1208,13 @@ private fun EquipSlotNode(slot: EquipSlot, stats: PlayerStats, selected: Boolean
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (item != null) {
-                    Text(formatEquipBonuses(item), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = StealthEmerald, maxLines = 1)
+                    Text(
+                        formatEquipBonuses(item),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = metrics.sp(9.5f, min = 7.5f)),
+                        color = StealthEmerald,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
