@@ -9,6 +9,7 @@ import android.os.Looper
 import com.example.R
 import com.example.game.geometry.MonsterArchetype
 import com.example.game.world.ElementType
+import com.example.game.world.PartyActor
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -57,13 +58,14 @@ class GameAudioEngine(context: Context) {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         SoundPool.Builder()
-            .setMaxStreams(10)
+            .setMaxStreams(16)
             .setAudioAttributes(attrs)
             .build()
     }.getOrNull()
 
     private val sfxMap = ConcurrentHashMap<String, Int>()
     private var lastFootstepIndex = 0
+    private var lastMonsterHurtMs = 0L
     private var fadeRunnable: Runnable? = null
 
     init {
@@ -109,6 +111,56 @@ class GameAudioEngine(context: Context) {
             "monster_die" to R.raw.sfx_monster_die,
             "boss_roar" to R.raw.sfx_boss_roar,
             "boss_die" to R.raw.sfx_boss_die,
+            // Character voices (Kael, Lina, Rafah)
+            "kael_attack_1" to R.raw.sfx_kael_attack_1,
+            "kael_attack_2" to R.raw.sfx_kael_attack_2,
+            "kael_cast" to R.raw.sfx_kael_cast,
+            "kael_hurt" to R.raw.sfx_kael_hurt,
+            "lina_attack_1" to R.raw.sfx_lina_attack_1,
+            "lina_attack_2" to R.raw.sfx_lina_attack_2,
+            "lina_cast" to R.raw.sfx_lina_cast,
+            "lina_hurt" to R.raw.sfx_lina_hurt,
+            "rafah_attack_1" to R.raw.sfx_rafah_attack_1,
+            "rafah_attack_2" to R.raw.sfx_rafah_attack_2,
+            "rafah_cast" to R.raw.sfx_rafah_cast,
+            "rafah_hurt" to R.raw.sfx_rafah_hurt,
+            "rafah_howl" to R.raw.sfx_rafah_howl,
+            // Character weapons & cast charges
+            "lina_scissors" to R.raw.sfx_lina_scissors,
+            "lina_boomerang" to R.raw.sfx_lina_boomerang,
+            "rafah_axe" to R.raw.sfx_rafah_axe,
+            "rafah_claw" to R.raw.sfx_rafah_claw,
+            "cast_sp" to R.raw.sfx_cast_sp,
+            "cast_mp" to R.raw.sfx_cast_mp,
+            "cast_heal" to R.raw.sfx_cast_heal,
+            // Signature skill & elemental SFX
+            "skill_lightning" to R.raw.sfx_skill_lightning,
+            "skill_storm" to R.raw.sfx_skill_storm,
+            "skill_blizzard" to R.raw.sfx_skill_blizzard,
+            "skill_cyclone" to R.raw.sfx_skill_cyclone,
+            "skill_volcano" to R.raw.sfx_skill_volcano,
+            "skill_dragon" to R.raw.sfx_skill_dragon,
+            "skill_mud" to R.raw.sfx_skill_mud,
+            "skill_meteor" to R.raw.sfx_skill_meteor,
+            "skill_primordial" to R.raw.sfx_skill_primordial,
+            "skill_dark_blade" to R.raw.sfx_skill_dark_blade,
+            "skill_lina_wave" to R.raw.sfx_skill_lina_wave,
+            "skill_lina_shout" to R.raw.sfx_skill_lina_shout,
+            // Monster family attack / cast / hurt / death SFX
+            "wolf_hurt" to R.raw.sfx_wolf_hurt,
+            "wolf_die" to R.raw.sfx_wolf_die,
+            "brute_hurt" to R.raw.sfx_brute_hurt,
+            "brute_die" to R.raw.sfx_brute_die,
+            "wraith_hurt" to R.raw.sfx_wraith_hurt,
+            "wraith_die" to R.raw.sfx_wraith_die,
+            "crawler_attack" to R.raw.sfx_crawler_attack,
+            "crawler_hurt" to R.raw.sfx_crawler_hurt,
+            "frog_attack" to R.raw.sfx_frog_attack,
+            "frog_hurt" to R.raw.sfx_frog_hurt,
+            "frog_die" to R.raw.sfx_frog_die,
+            "boss_hurt" to R.raw.sfx_boss_hurt,
+            "boss_cast" to R.raw.sfx_boss_cast,
+            "monster_cast" to R.raw.sfx_monster_cast,
         )
         for ((key, resId) in entries) {
             if (released.get()) return
@@ -302,12 +354,60 @@ class GameAudioEngine(context: Context) {
         }
     }
 
-    fun playHeroVoice(intense: Boolean = false) {
-        val key = if (intense) "hero_voice_2" else "hero_voice_1"
-        playSfx(key, volume = if (intense) 0.85f else 0.68f, rate = 0.95f + Random.nextFloat() * 0.10f, priority = 2)
+    fun playHeroVoice(intense: Boolean = false) = playActorAttackVoice(PartyActor.HERO, intense)
+
+    fun playHeroHurt() = playActorHurt(PartyActor.HERO)
+
+    fun playActorAttackVoice(actor: PartyActor, intense: Boolean = false) {
+        val prefix = when (actor) {
+            PartyActor.HERO -> "kael"
+            PartyActor.LINA -> "lina"
+            PartyActor.RAFAH -> "rafah"
+        }
+        val key = if (intense) "${prefix}_attack_2" else "${prefix}_attack_1"
+        val jitter = 0.94f + Random.nextFloat() * 0.12f
+        playSfx(key, volume = if (intense) 0.88f else 0.72f, rate = jitter, priority = 2)
     }
 
-    fun playHeroHurt() = playSfx("hero_voice_hurt", volume = 0.82f, rate = 0.94f + Random.nextFloat() * 0.12f, priority = 2)
+    fun playActorCastVoice(actor: PartyActor, isSp: Boolean) {
+        val prefix = when (actor) {
+            PartyActor.HERO -> "kael"
+            PartyActor.LINA -> "lina"
+            PartyActor.RAFAH -> "rafah"
+        }
+        playSfx("${prefix}_cast", volume = 0.78f, rate = 0.96f + Random.nextFloat() * 0.08f, priority = 2)
+        playCastStart(isSp = isSp, isHeal = false)
+    }
+
+    fun playActorHurt(actor: PartyActor) {
+        val prefix = when (actor) {
+            PartyActor.HERO -> "kael"
+            PartyActor.LINA -> "lina"
+            PartyActor.RAFAH -> "rafah"
+        }
+        playSfx("${prefix}_hurt", volume = 0.86f, rate = 0.94f + Random.nextFloat() * 0.12f, priority = 2)
+    }
+
+    fun playActorWeaponSwing(actor: PartyActor, heavy: Boolean = false) {
+        val jitter = 0.93f + Random.nextFloat() * 0.14f
+        when (actor) {
+            PartyActor.HERO -> playSwordSwing(heavy)
+            PartyActor.LINA -> playSfx("lina_scissors", volume = if (heavy) 0.84f else 0.70f, rate = jitter, priority = 2)
+            PartyActor.RAFAH -> playSfx("rafah_axe", volume = if (heavy) 0.90f else 0.76f, rate = if (heavy) 0.88f else jitter, priority = 2)
+        }
+    }
+
+    fun playRafahClaw() = playSfx("rafah_claw", volume = 0.84f, rate = 0.94f + Random.nextFloat() * 0.14f, priority = 2)
+
+    fun playRafahHowl() = playSfx("rafah_howl", volume = 0.92f, rate = 0.97f + Random.nextFloat() * 0.06f, priority = 3)
+
+    fun playCastStart(isSp: Boolean, isHeal: Boolean = false) {
+        when {
+            isHeal -> playSfx("cast_heal", volume = 0.82f, priority = 2)
+            isSp -> playSfx("cast_sp", volume = 0.72f, rate = 0.96f + Random.nextFloat() * 0.08f, priority = 2)
+            else -> playSfx("cast_mp", volume = 0.76f, rate = 0.96f + Random.nextFloat() * 0.08f, priority = 2)
+        }
+    }
 
     fun playBuff() = playSfx("magic_buff", volume = 0.82f, priority = 2)
 
@@ -323,21 +423,111 @@ class GameAudioEngine(context: Context) {
         playSfx("magic_${elKey}_$tier", volume = 0.88f + tier * 0.04f, priority = 3)
     }
 
-    fun playMonsterSound(archetype: MonsterArchetype) {
+    fun playSkillSfx(skillId: String?, element: ElementType?, grade: Int) {
+        when (skillId) {
+            "mp2_lightning" -> playSfx("skill_lightning", volume = 0.98f, priority = 3)
+            "mp3_storm" -> playSfx("skill_storm", volume = 1.0f, priority = 3)
+            "mp2_snow", "sp_6" -> playSfx("skill_blizzard", volume = 0.96f, priority = 3)
+            "mp2_cyclone" -> playSfx("skill_cyclone", volume = 0.94f, priority = 3)
+            "mp2_volcano", "sp_7" -> playSfx("skill_volcano", volume = 0.98f, priority = 3)
+            "mp2_dragon", "sp_8" -> playSfx("skill_dragon", volume = 1.0f, priority = 3)
+            "mp2_mud" -> playSfx("skill_mud", volume = 0.94f, priority = 3)
+            "mp3_magma" -> playSfx("skill_meteor", volume = 1.0f, priority = 3)
+            "mp3_primordial" -> playSfx("skill_primordial", volume = 1.0f, priority = 3)
+            "sp_3", "sp_5" -> playSfx("skill_dark_blade", volume = 0.92f, priority = 3)
+            "sp_4" -> {
+                playSfx("skill_lightning", volume = 0.78f, rate = 1.18f, priority = 3)
+                playBuff()
+            }
+            "lina_1" -> playSfx("lina_boomerang", volume = 0.86f, priority = 2)
+            "lina_2" -> playSfx("lina_scissors", volume = 0.88f, priority = 2)
+            "lina_3" -> {
+                playSfx("skill_lina_shout", volume = 0.92f, priority = 3)
+                playBuff()
+            }
+            "lina_4" -> playSfx("cast_heal", volume = 0.90f, priority = 3)
+            "lina_5", "lina_7" -> playSfx("skill_lina_wave", volume = 0.95f, priority = 3)
+            "lina_6" -> {
+                playSfx("lina_scissors", volume = 0.82f, rate = 1.12f, priority = 2)
+                playSfx("skill_cyclone", volume = 0.84f, rate = 1.08f, priority = 3)
+            }
+            "rafah_1", "rafah_3", "rafah_6" -> playSfx("rafah_axe", volume = 0.96f, rate = if (skillId == "rafah_6") 0.84f else 0.96f, priority = 3)
+            "rafah_2", "rafah_5" -> playRafahClaw()
+            "rafah_4" -> {
+                playRafahHowl()
+                playBuff()
+            }
+            else -> playMagic(element, grade)
+        }
+    }
+
+    fun playMonsterSound(archetype: MonsterArchetype) = playMonsterAttack(archetype)
+
+    fun playMonsterAttack(archetype: MonsterArchetype) {
         val rate = 0.90f + Random.nextFloat() * 0.18f
         when (archetype) {
             MonsterArchetype.STALKER -> playSfx("monster_wolf", volume = 0.78f, rate = rate, priority = 2)
             MonsterArchetype.SPECTRAL_WOLF -> playSfx("monster_wolf", volume = 0.78f, rate = rate * 1.15f, priority = 2)
             MonsterArchetype.BRUTE -> playSfx("monster_brute", volume = 0.88f, rate = rate, priority = 2)
             MonsterArchetype.WRAITH -> playSfx("monster_wraith", volume = 0.76f, rate = rate, priority = 2)
-            MonsterArchetype.CAVE_CRAWLER -> playSfx("monster_brute", volume = 0.74f, rate = rate * 1.32f, priority = 2)
+            MonsterArchetype.CAVE_CRAWLER -> playSfx("crawler_attack", volume = 0.82f, rate = rate, priority = 2)
             MonsterArchetype.STONE_GOLEM -> playSfx("monster_brute", volume = 0.96f, rate = rate * 0.72f, priority = 2)
-            MonsterArchetype.ABYSSAL_BAT -> playSfx("monster_wraith", volume = 0.80f, rate = rate * 1.38f, priority = 2)
-            MonsterArchetype.FROG_AGILE -> playSfx("monster_wolf", volume = 0.70f, rate = rate * 1.48f, priority = 2)
-            MonsterArchetype.FROG_MAGIC_RES -> playSfx("monster_wraith", volume = 0.76f, rate = rate * 0.78f, priority = 2)
+            MonsterArchetype.ABYSSAL_BAT -> playSfx("monster_wraith", volume = 0.82f, rate = rate * 1.38f, priority = 2)
+            MonsterArchetype.FROG_AGILE -> playSfx("frog_attack", volume = 0.78f, rate = rate * 1.18f, priority = 2)
+            MonsterArchetype.FROG_MAGIC_RES -> playSfx("frog_attack", volume = 0.84f, rate = rate * 0.78f, priority = 2)
             MonsterArchetype.DRYAD_CORE,
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_roar", volume = 0.95f, rate = rate, priority = 3)
+        }
+    }
+
+    fun playMonsterCast(archetype: MonsterArchetype) {
+        val rate = 0.94f + Random.nextFloat() * 0.12f
+        when (archetype) {
+            MonsterArchetype.DRYAD_CORE,
+            MonsterArchetype.DRYAD_LEFT_ARM,
+            MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_cast", volume = 0.96f, rate = rate, priority = 3)
+            else -> playSfx("monster_cast", volume = 0.84f, rate = rate, priority = 2)
+        }
+    }
+
+    fun playMonsterHurt(archetype: MonsterArchetype) {
+        val now = System.currentTimeMillis()
+        if (now - lastMonsterHurtMs < 130L) return
+        lastMonsterHurtMs = now
+        val rate = 0.92f + Random.nextFloat() * 0.16f
+        when (archetype) {
+            MonsterArchetype.STALKER -> playSfx("wolf_hurt", volume = 0.78f, rate = rate, priority = 2)
+            MonsterArchetype.SPECTRAL_WOLF -> playSfx("wolf_hurt", volume = 0.76f, rate = rate * 1.16f, priority = 2)
+            MonsterArchetype.BRUTE -> playSfx("brute_hurt", volume = 0.84f, rate = rate, priority = 2)
+            MonsterArchetype.STONE_GOLEM -> playSfx("brute_hurt", volume = 0.90f, rate = rate * 0.72f, priority = 2)
+            MonsterArchetype.WRAITH -> playSfx("wraith_hurt", volume = 0.78f, rate = rate, priority = 2)
+            MonsterArchetype.ABYSSAL_BAT -> playSfx("wraith_hurt", volume = 0.76f, rate = rate * 1.32f, priority = 2)
+            MonsterArchetype.CAVE_CRAWLER -> playSfx("crawler_hurt", volume = 0.80f, rate = rate, priority = 2)
+            MonsterArchetype.FROG_AGILE -> playSfx("frog_hurt", volume = 0.78f, rate = rate * 1.14f, priority = 2)
+            MonsterArchetype.FROG_MAGIC_RES -> playSfx("frog_hurt", volume = 0.82f, rate = rate * 0.76f, priority = 2)
+            MonsterArchetype.DRYAD_CORE,
+            MonsterArchetype.DRYAD_LEFT_ARM,
+            MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_hurt", volume = 0.92f, rate = rate, priority = 3)
+        }
+    }
+
+    fun playMonsterDie(archetype: MonsterArchetype, isBoss: Boolean) {
+        if (isBoss) {
+            playSfx("boss_die", volume = 1.0f, priority = 3)
+            return
+        }
+        val rate = 0.92f + Random.nextFloat() * 0.14f
+        when (archetype) {
+            MonsterArchetype.STALKER -> playSfx("wolf_die", volume = 0.88f, rate = rate, priority = 2)
+            MonsterArchetype.SPECTRAL_WOLF -> playSfx("wolf_die", volume = 0.86f, rate = rate * 1.15f, priority = 2)
+            MonsterArchetype.BRUTE -> playSfx("brute_die", volume = 0.92f, rate = rate, priority = 2)
+            MonsterArchetype.STONE_GOLEM -> playSfx("brute_die", volume = 0.96f, rate = rate * 0.72f, priority = 2)
+            MonsterArchetype.WRAITH -> playSfx("wraith_die", volume = 0.86f, rate = rate, priority = 2)
+            MonsterArchetype.ABYSSAL_BAT -> playSfx("wraith_die", volume = 0.84f, rate = rate * 1.28f, priority = 2)
+            MonsterArchetype.FROG_AGILE -> playSfx("frog_die", volume = 0.84f, rate = rate * 1.12f, priority = 2)
+            MonsterArchetype.FROG_MAGIC_RES -> playSfx("frog_die", volume = 0.86f, rate = rate * 0.76f, priority = 2)
+            else -> playSfx("monster_die", volume = 0.85f, rate = rate, priority = 2)
         }
     }
 

@@ -5458,6 +5458,9 @@ class ForestRpgRenderer(
         slot.hurtSideSign = -slot.hurtSideSign
         slot.runSpeedNorm = 0f
         slot.entity.hitFlash = 1.0f
+        if (slot.entity.hp > 0) {
+            audioEngine?.playMonsterHurt(slot.entity.archetype)
+        }
         if (!slot.isBossPart && knockSpeed > 0f) {
             val kbDir = (slot.entity.pos - attackerPos).let {
                 if (it.lengthSq() > 0.01f) Vec3(it.x, 0f, it.z).normalized() else Vec3(0f, 0f, -1f)
@@ -5493,6 +5496,7 @@ class ForestRpgRenderer(
                 skill = chosen,
                 baseIpSpeed = slot.ipSpeed,
             )
+            audioEngine?.playMonsterCast(type)
         } else {
             slot.queuedSkill = null
             slot.queuedActionLabel = when (type) {
@@ -5851,6 +5855,15 @@ class ForestRpgRenderer(
         arenaPhaseHint = skill?.name ?: "Lina avança!"
         activeCommandActor = PartyActor.HERO
         battleFlow = BattleFlowState.RUNNING_IP
+        val linaIntense = skill != null || action == BattleAction.CRITICAL
+        audioEngine?.playActorAttackVoice(PartyActor.LINA, intense = linaIntense)
+        when {
+            skill?.id == "lina_1" -> audioEngine?.playSkillSfx("lina_1", null, 1)
+            skill?.id == "lina_3" -> audioEngine?.playSkillSfx("lina_3", null, 1)
+            skill?.id == "lina_4" -> audioEngine?.playSkillSfx("lina_4", null, 1)
+            skill != null && skill.resource == SkillResource.MP -> audioEngine?.playCastStart(isSp = false, isHeal = skill.buffType == BuffType.HEAL)
+            else -> audioEngine?.playActorWeaponSwing(PartyActor.LINA, heavy = linaIntense)
+        }
         emitHudSnapshot()
     }
 
@@ -5951,6 +5964,7 @@ class ForestRpgRenderer(
         if (foe.entity.hp <= 0) {
             foe.deathTimer = 0.78f
             foe.entity.alive = false
+            audioEngine?.playMonsterDie(foe.entity.archetype, isBoss = foe.isBossCore)
             spawnBurst(foe.entity.pos + Vec3(0f, 1.2f, 0f), 28, 1.0f, 0.76f, 0.24f)
             spawnDust(foe.entity.pos + Vec3(0f, 0.1f, 0f), 14, 0.85f, 0.62f, 0.42f)
             if (livingEnemySlots().isEmpty()) {
@@ -6501,7 +6515,7 @@ class ForestRpgRenderer(
                             heroAtkBuffTurns = 3
                             linaAtkBuffTurns = 3
                             linaPartyBuffFxTimer = linaPartyFxDuration
-                            audioEngine?.playBuff()
+                            audioEngine?.playSkillSfx("lina_3", null, 1)
                             spawnRisingAuraSparks(heroPos, 1.0f, 0.34f, 0.16f, 18, 0.9f)
                             spawnRisingAuraSparks(linaPos, 1.0f, 0.34f, 0.16f, 18, 0.9f)
                             triggerImpactWave(heroPos, 1.0f, 0.35f, 0.18f)
@@ -6523,7 +6537,7 @@ class ForestRpgRenderer(
                             stats = stats.copy(hp = (stats.hp + heroHeal).coerceAtMost(stats.maxHp))
                             linaHp = (linaHp + linaHeal).coerceAtMost(linaMaxHp)
                             linaPartyHealFxTimer = linaPartyFxDuration
-                            audioEngine?.playMagic(ElementType.WATER, 1)
+                            audioEngine?.playSkillSfx("lina_4", ElementType.WATER, 1)
                             spawnRisingAuraSparks(heroPos, 0.34f, 0.98f, 0.72f, 20, 0.95f)
                             spawnRisingAuraSparks(linaPos, 0.34f, 0.98f, 0.72f, 20, 0.95f)
                             battleLastDamageText = "+$heroHeal / +$linaHeal PV"
@@ -6544,7 +6558,7 @@ class ForestRpgRenderer(
                             linaGoldenWaveStartPos = linaPos + Vec3(0f, 1.0f, 0f)
                             linaGoldenWaveTargetPos = foeCenter + Vec3(0f, 1.0f, 0f)
                             linaGoldenWaveFxTimer = linaGoldenWaveFxDuration
-                            audioEngine?.playMagic(ElementType.WATER, 2)
+                            audioEngine?.playSkillSfx("lina_5", ElementType.WATER, 2)
                             resolveLinaAttackImpact(0.34f)
                             screenShake = max(screenShake, 0.45f)
                         } else if (linaAttackHitsDone == 1 && u >= 0.68f) {
@@ -6617,6 +6631,7 @@ class ForestRpgRenderer(
                                     linaAttackHitsDone = 1
                                     linaUltimateVfxPos = arenaCenter
                                     linaUltimateVfxTimer = linaUltimateVfxDuration
+                                    audioEngine?.playSkillSfx("lina_7", ElementType.WATER, 3)
                                     audioEngine?.playCancelHit()
                                     screenShake = max(screenShake, 0.92f)
                                     resolveLinaAttackImpact(0.18f)
@@ -6644,7 +6659,7 @@ class ForestRpgRenderer(
                             linaAttackHitsDone = 1
                             activeSpellBurstTime = if (spell.grade >= 3) 1.25f else 1.05f
                             val el = spell.elements.firstOrNull()
-                            audioEngine?.playMagic(el, spell.grade)
+                            audioEngine?.playSkillSfx(spell.id, el, spell.grade)
                             if (spell.buffType != null) {
                                 when (spell.buffType) {
                                     BuffType.ATK_UP -> { linaAtkBuffTurns = 3; battleBannerText = "Lina: +ATQ!" }
@@ -7008,7 +7023,17 @@ class ForestRpgRenderer(
         rafahIp = 0f
         activeCommandActor = PartyActor.HERO
         battleFlow = BattleFlowState.RUNNING_IP
-        audioEngine?.playSwordSwing(heavy = true)
+        val rafahIntense = skill != null || action == BattleAction.CRITICAL
+        if (sid == "rafah_4") {
+            audioEngine?.playRafahHowl()
+        } else {
+            audioEngine?.playActorAttackVoice(PartyActor.RAFAH, intense = rafahIntense)
+            when {
+                sid == "rafah_2" || sid == "rafah_5" -> audioEngine?.playRafahClaw()
+                skill != null && skill.resource == SkillResource.MP -> audioEngine?.playCastStart(isSp = false, isHeal = skill.buffType == BuffType.HEAL)
+                else -> audioEngine?.playActorWeaponSwing(PartyActor.RAFAH, heavy = rafahIntense)
+            }
+        }
         emitHudSnapshot()
     }
 
@@ -7061,6 +7086,7 @@ class ForestRpgRenderer(
         if (foe.entity.hp <= 0) {
             foe.deathTimer = 0.78f
             foe.entity.alive = false
+            audioEngine?.playMonsterDie(foe.entity.archetype, isBoss = foe.isBossCore)
             spawnBurst(foe.entity.pos + Vec3(0f, 1.2f, 0f), 28, 1.0f, 0.62f, 0.16f)
             spawnDust(foe.entity.pos + Vec3(0f, 0.1f, 0f), 14, 0.85f, 0.56f, 0.34f)
             if (livingEnemySlots().isEmpty()) {
@@ -7205,7 +7231,7 @@ class ForestRpgRenderer(
                         rafahVictoryHowlBurstDone = true
                         spawnRisingAuraSparks(rafahPos, 0.45f, 0.78f, 1.0f, 22, 0.95f)
                         triggerImpactWave(rafahPos, 0.52f, 0.80f, 1.0f)
-                        audioEngine?.playBuff()
+                        audioEngine?.playRafahHowl()
                     }
                 }
                 return
@@ -7367,7 +7393,7 @@ class ForestRpgRenderer(
                         spawnRisingAuraSparks(rafahPos, 0.18f, 0.95f, 0.62f, 26, 1.2f)
                         triggerImpactWave(rafahPos, 0.18f, 0.95f, 0.62f)
                         screenShake = max(screenShake, 0.45f)
-                        audioEngine?.playBuff()
+                        audioEngine?.playSkillSfx("rafah_4", null, 1)
                     }
                 } else if (sid == "rafah_6") {
                     // Juízo da Esmeralda (Ultimate AoE) — colossal Escanor slow overhead hoist -> crushing emerald pillar!
@@ -7401,7 +7427,7 @@ class ForestRpgRenderer(
                     if (spell != null && rafahAttackHitsDone == 0 && p >= 0.58f) {
                         rafahAttackHitsDone = 1
                         activeSpellBurstTime = if (spell.grade >= 3) 1.25f else 1.05f
-                        audioEngine?.playMagic(spell.elements.firstOrNull(), spell.grade)
+                        audioEngine?.playSkillSfx(spell.id, spell.elements.firstOrNull(), spell.grade)
                         if (spell.buffType != null) {
                             when (spell.buffType) {
                                 BuffType.ATK_UP -> { rafahAtkBuffTurns = 3; battleBannerText = "Rafah: +ATQ!" }
@@ -7713,7 +7739,7 @@ class ForestRpgRenderer(
         }
         arenaPhaseHint = if (skill.resource == SkillResource.SP) "Técnica da arma!" else "Conjurando elementos..."
         battleFlow = BattleFlowState.RUNNING_IP
-        audioEngine?.playUiSelect()
+        audioEngine?.playActorCastVoice(PartyActor.HERO, isSp = skill.resource == SkillResource.SP)
         emitHudSnapshot()
     }
 
@@ -7743,7 +7769,7 @@ class ForestRpgRenderer(
         arenaPhaseHint = if (skill.resource == SkillResource.SP) "Técnica da Lina!" else "Lina conjurando..."
         activeCommandActor = PartyActor.HERO
         battleFlow = BattleFlowState.RUNNING_IP
-        audioEngine?.playUiSelect()
+        audioEngine?.playActorCastVoice(PartyActor.LINA, isSp = skill.resource == SkillResource.SP)
         emitHudSnapshot()
     }
 
@@ -7773,7 +7799,7 @@ class ForestRpgRenderer(
         arenaPhaseHint = if (skill.resource == SkillResource.SP) "Técnica de Rafah!" else "Rafah conjurando..."
         activeCommandActor = PartyActor.HERO
         battleFlow = BattleFlowState.RUNNING_IP
-        audioEngine?.playUiSelect()
+        audioEngine?.playActorCastVoice(PartyActor.RAFAH, isSp = skill.resource == SkillResource.SP)
         emitHudSnapshot()
     }
 
@@ -8545,8 +8571,8 @@ class ForestRpgRenderer(
                             spawnBurst(rafahPos + Vec3(0f, 1.25f, 0f), 18, 1.0f, 0.42f, 0.24f)
                             spawnBurst(rafahPos + Vec3(0f, 1.25f, 0f), 9, 1.0f, 0.98f, 0.90f)
                             triggerImpactWave(rafahPos, 1.0f, 0.44f, 0.24f)
-                            audioEngine?.playMonsterSound(enemy.archetype)
-                            if (rGuardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playHeroHurt()
+                            audioEngine?.playMonsterAttack(enemy.archetype)
+                            if (rGuardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playActorHurt(PartyActor.RAFAH)
                             battleLastDamageText = "-$dmg"
                             battleLastDamageToEnemy = false
                             emitHudSnapshot()
@@ -8568,8 +8594,8 @@ class ForestRpgRenderer(
                             spawnBurst(linaPos + Vec3(0f, 1.15f, 0f), 18, 1.0f, 0.28f, 0.36f)
                             spawnBurst(linaPos + Vec3(0f, 1.15f, 0f), 9, 1.0f, 0.98f, 0.90f)
                             triggerImpactWave(linaPos, 1.0f, 0.32f, 0.38f)
-                            audioEngine?.playMonsterSound(enemy.archetype)
-                            if (lGuardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playHeroHurt()
+                            audioEngine?.playMonsterAttack(enemy.archetype)
+                            if (lGuardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playActorHurt(PartyActor.LINA)
                             battleLastDamageText = "-$dmg"
                             battleLastDamageToEnemy = false
                             emitHudSnapshot()
@@ -8595,8 +8621,8 @@ class ForestRpgRenderer(
                             if (enemy.archetype == MonsterArchetype.BRUTE) {
                                 spawnDust(heroPos + Vec3(0f, 0.08f, 0f), 10, 0.65f, 0.52f, 0.38f)
                             }
-                            audioEngine?.playMonsterSound(enemy.archetype)
-                            if (guardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playHeroHurt()
+                            audioEngine?.playMonsterAttack(enemy.archetype)
+                            if (guardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playActorHurt(PartyActor.HERO)
                             battleLastDamageText = "-$dmg"
                             battleLastDamageToEnemy = false
                             emitHudSnapshot()
@@ -9107,6 +9133,11 @@ class ForestRpgRenderer(
                         activeSpellBurstTime = 0f
                         readyFreezeEnemy.runSpeedNorm = 0f
                         arenaPhaseHint = castSkill?.name ?: readyFreezeEnemy.queuedActionLabel
+                        if (castSkill != null) {
+                            audioEngine?.playMonsterCast(readyFreezeEnemy.entity.archetype)
+                        } else {
+                            audioEngine?.playMonsterAttack(readyFreezeEnemy.entity.archetype)
+                        }
                         battleBannerText = if (castSkill != null) {
                             "${readyFreezeEnemy.displayName} conjura ${castSkill.name}!"
                         } else {
@@ -9253,6 +9284,7 @@ class ForestRpgRenderer(
                 val nextSp = if (debugInfiniteMpSp) stats.maxFury else (stats.fury - skill.cost).coerceAtLeast(0)
                 stats = applySkillMastery(stats.copy(fury = nextSp), skill)
             }
+            audioEngine?.playActorAttackVoice(PartyActor.HERO, intense = true)
             // Reserve Marvel vs Capcom Super Cut-In strictly for HIGH-LEVEL ULTIMATE techniques (sp_8 Lv.32 & MP3)!
             if (skill?.id == "sp_8") {
                 triggerSuperCutIn(
@@ -9333,6 +9365,7 @@ class ForestRpgRenderer(
             actorSubState = ActorMoveSubState.STRIKE
             battleTimer = strikeDurationFor(action, skill)
             arenaPhaseHint = skill?.name ?: "Magia Elemental!"
+            audioEngine?.playActorAttackVoice(PartyActor.HERO, intense = (skill?.grade ?: 1) >= 2)
         } else if (isMelee) {
             actorSubState = ActorMoveSubState.RUN_TO_TARGET
             battleTimer = 2.4f // Safety timeout while sprinting across arena
@@ -9538,7 +9571,7 @@ class ForestRpgRenderer(
                                     spSkySwordColor = Triple(0.76f, 0.84f, 1.0f)
                                     spSkySwordScale = 1.18f
                                     screenShake = 0.92f
-                                    audioEngine?.playMagic(ElementType.WIND, 3)
+                                    audioEngine?.playSkillSfx("sp_3", ElementType.WIND, 3)
                                     triggerImpactWave(enemy.pos, 0.68f, 0.42f, 1.0f)
                                     spawnBurst(enemy.pos + Vec3(0f, 1.4f, 0f), 42, 0.72f, 0.48f, 1.0f)
                                     dealSpHit(totalMult * 0.42f, 12.2f, cleaveNearby = true)
@@ -9558,7 +9591,7 @@ class ForestRpgRenderer(
                                     triggerImpactWave(heroPos, 1.0f, 0.84f, 0.26f)
                                     spawnBurst(heroPos + Vec3(0f, 1.35f, 0f), 38, 1.0f, 0.88f, 0.30f)
                                     spawnBurst(heroPos + Vec3(0f, 1.05f, 0f), 26, 0.38f, 0.98f, 0.86f)
-                                    audioEngine?.playBuff()
+                                    audioEngine?.playSkillSfx("sp_4", ElementType.WIND, 2)
                                     emitHudSnapshot()
                                 }
                             }
@@ -9593,7 +9626,7 @@ class ForestRpgRenderer(
                                     triggerImpactWave(enemy.pos, 1.0f, 0.38f, 0.10f)
                                     spawnBurst(enemy.pos + Vec3(0f, 0.6f, 0f), 48, 1.0f, 0.42f, 0.12f)
                                     spawnDust(enemy.pos + Vec3(0f, 0.08f, 0f), 16, 0.85f, 0.48f, 0.24f)
-                                    audioEngine?.playMagic(ElementType.FIRE, 3)
+                                    audioEngine?.playSkillSfx("sp_5", ElementType.FIRE, 3)
                                     dealSpHit(totalMult * 0.44f, 13.5f, cleaveNearby = true)
                                 }
                             }
@@ -9608,7 +9641,7 @@ class ForestRpgRenderer(
                                     spCirclePos = heroPos
                                     spCircleColor = Triple(0.32f, 0.90f, 1.0f)
                                     screenShake = 0.98f
-                                    audioEngine?.playMagic(ElementType.WATER, 3)
+                                    audioEngine?.playSkillSfx("sp_6", ElementType.WATER, 3)
                                     triggerImpactWave(heroPos, 0.40f, 0.94f, 1.0f)
                                     spawnBurst(heroPos + Vec3(0f, 0.4f, 0f), 50, 0.44f, 0.92f, 1.0f)
                                     spawnDust(heroPos + Vec3(0f, 0.08f, 0f), 22, 0.72f, 0.84f, 0.92f)
@@ -9643,7 +9676,7 @@ class ForestRpgRenderer(
                                     spMagmaPillarTimer = 1.2f
                                     spMagmaPillarPos = enemy.pos
                                     screenShake = 1.0f
-                                    audioEngine?.playMagic(ElementType.FIRE, 3)
+                                    audioEngine?.playSkillSfx("sp_7", ElementType.FIRE, 3)
                                     triggerImpactWave(enemy.pos, 1.0f, 0.46f, 0.12f)
                                     spawnBurst(enemy.pos + Vec3(0f, 1.5f, 0f), 56, 1.0f, 0.52f, 0.16f)
                                     dealSpHit(totalMult * 0.45f, 14.0f, allArena = true)
@@ -9670,7 +9703,7 @@ class ForestRpgRenderer(
                                     triggerImpactWave(heroPos, 1.0f, 0.54f, 0.12f)
                                     spawnBurst(heroPos + Vec3(0f, 0.35f, 0f), 48, 1.0f, 0.62f, 0.18f)
                                     spawnDust(heroPos + Vec3(0f, 0.08f, 0f), 26, 0.92f, 0.56f, 0.24f)
-                                    audioEngine?.playMagic(ElementType.EARTH, 3)
+                                    audioEngine?.playSkillSfx("sp_8", ElementType.EARTH, 3)
                                     dealSpHit(totalMult * 0.18f, 5.2f, allArena = true)
                                 } else if (heroActPhaseHits == 1 && globalT >= 0.50f) {
                                     heroActPhaseHits = 2
@@ -9683,7 +9716,7 @@ class ForestRpgRenderer(
                                 } else if (heroActPhaseHits == 2 && globalT >= 0.64f) {
                                     heroActPhaseHits = 3
                                     screenShake = 0.96f
-                                    audioEngine?.playMagic(ElementType.FIRE, 3)
+                                    audioEngine?.playSkillSfx("mp2_volcano", ElementType.FIRE, 3)
                                     for (s in livingEnemySlots()) {
                                         triggerImpactWave(s.entity.pos, 0.56f, 0.95f, 1.0f)
                                         spawnBurst(s.entity.pos + Vec3(0f, 1.6f, 0f), 28, 0.64f, 0.95f, 1.0f)
@@ -9692,13 +9725,13 @@ class ForestRpgRenderer(
                                 } else if (heroActPhaseHits == 3 && globalT >= 0.77f) {
                                     heroActPhaseHits = 4
                                     screenShake = 1.0f
-                                    audioEngine?.playMagic(ElementType.WIND, 3)
+                                    audioEngine?.playSkillSfx("mp2_cyclone", ElementType.WIND, 3)
                                     spawnBurst(heroPos + Vec3(0f, 2.4f, 0f), 40, 1.0f, 0.78f, 0.28f)
                                     dealSpHit(totalMult * 0.20f, 8.8f, allArena = true)
                                 } else if (heroActPhaseHits == 4 && globalT >= 0.90f) {
                                     heroActPhaseHits = 5
                                     screenShake = 1.0f
-                                    audioEngine?.playMagic(ElementType.FIRE, 3)
+                                    audioEngine?.playSkillSfx("mp3_magma", ElementType.FIRE, 3)
                                     triggerImpactWave(heroPos, 0.82f, 0.97f, 1.0f)
                                     spawnBurst(heroPos + Vec3(0f, 1.8f, 0f), 64, 1.0f, 0.68f, 0.20f)
                                     dealSpHit(totalMult * 0.34f, 15.0f, allArena = true)
@@ -9801,7 +9834,7 @@ class ForestRpgRenderer(
                                     emitHudSnapshot()
                                 } else {
                                     screenShake = (screenShake + if (mpSkill.grade >= 3) 1.0f else 0.62f).coerceAtMost(1.0f)
-                                    audioEngine?.playMagic(mpSkill.elements.firstOrNull(), mpSkill.grade)
+                                    audioEngine?.playSkillSfx(mpSkill.id, mpSkill.elements.firstOrNull(), mpSkill.grade)
                                     val mult = stats.effectivePowerMult(mpSkill)
                                     val label = (mpSkill.comboLabel ?: mpSkill.name).uppercase() + "!"
                                     // Lightning Lv2 & Fire Dragon Lv2 are SINGLE TARGET; Volcano, Cyclone, Blizzard, Mud, Lv3 hit ALL!
@@ -10095,8 +10128,8 @@ class ForestRpgRenderer(
                             heroKnockbackVel = pushDir * (if (guardMult < 1f) 3.0f else 7.2f)
                             triggerImpactWave(heroPos, col.first, col.second, col.third)
                             spawnBurst(heroPos + Vec3(0f, 1.22f, 0f), 30, col.first, col.second, col.third)
-                            audioEngine?.playMagic(castSkill.elements.firstOrNull(), castSkill.grade)
-                            audioEngine?.playHeroHurt()
+                            audioEngine?.playSkillSfx(castSkill.id, castSkill.elements.firstOrNull(), castSkill.grade)
+                            audioEngine?.playActorHurt(PartyActor.HERO)
                             battleLastDamageText = castSkill.name.uppercase() + "!"
                             battleLastDamageToEnemy = false
                             emitHudSnapshot()
@@ -10131,8 +10164,8 @@ class ForestRpgRenderer(
                         if (enemy.archetype == MonsterArchetype.BRUTE || slot.isBossPart) {
                             spawnDust(heroPos + Vec3(0f, 0.08f, 0f), 12, 0.65f, 0.52f, 0.38f)
                         }
-                        audioEngine?.playMonsterSound(enemy.archetype)
-                        if (guardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playHeroHurt()
+                        audioEngine?.playMonsterAttack(enemy.archetype)
+                        if (guardMult < 0.7f) audioEngine?.playGuard() else audioEngine?.playActorHurt(PartyActor.HERO)
                         battleLastDamageText = "-$dmg"
                         battleLastDamageToEnemy = false
                         emitHudSnapshot()
@@ -10518,7 +10551,7 @@ class ForestRpgRenderer(
             if (slot.isBossCore) {
                 // Destroying the Dryad's middle trunk immediately destroys ALL other parts + explodes wood pieces!
                 spawnWoodExplosion(dryadStandPos, 42)
-                audioEngine?.playMonsterDie(isBoss = true)
+                audioEngine?.playMonsterDie(enemy.archetype, isBoss = true)
                 screenShake = 1.0f
                 battleBannerText = "O TRONCO SE DESFAZ! A DRÍADE TOMBA!"
                 for (part in battleEnemies) {
@@ -10528,7 +10561,7 @@ class ForestRpgRenderer(
                     part.entity.defeatScale = 1.0f
                 }
             } else {
-                audioEngine?.playMonsterDie(isBoss = false)
+                audioEngine?.playMonsterDie(enemy.archetype, isBoss = false)
                 slot.deathTimer = enemyDeathDuration
                 slot.deathDustSpawned = false
                 enemy.defeatScale = 1.0f
@@ -10624,7 +10657,7 @@ class ForestRpgRenderer(
                 if (slot.isBossCore) {
                     coreDied = true
                     spawnWoodExplosion(dryadStandPos, 42)
-                    audioEngine?.playMonsterDie(isBoss = true)
+                    audioEngine?.playMonsterDie(enemy.archetype, isBoss = true)
                     screenShake = 1.0f
                     battleBannerText = "O TRONCO SE DESFAZ! A DRÍADE TOMBA!"
                     for (part in battleEnemies) {
@@ -10634,7 +10667,7 @@ class ForestRpgRenderer(
                         part.entity.defeatScale = 1.0f
                     }
                 } else if (!coreDied) {
-                    audioEngine?.playMonsterDie(isBoss = false)
+                    audioEngine?.playMonsterDie(enemy.archetype, isBoss = false)
                     slot.deathTimer = enemyDeathDuration
                     slot.deathDustSpawned = false
                     enemy.defeatScale = 1.0f
