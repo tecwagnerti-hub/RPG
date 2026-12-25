@@ -155,10 +155,10 @@ object SettlementData {
     val WORLD_VILLAGE_NODE = HIGHLAND_VILLAGE_NODE
     val WORLD_CITY_NODE = HIGHLAND_CITY_NODE
 
-    // Landmark reflection dialogue triggers (lets Kaelen & Lina talk without cloning NPCs!)
+    // Landmark reflection dialogue triggers (lets Kael & Lina talk without cloning NPCs!)
     val VILLAGE_WELL_REFLECTION = listOf(
-        DialogueLine("Kaelen", "Esta água limpa devolve o meu rosto... mas não me devolve um único nome antes da praia."),
-        DialogueLine("Kaelen", "Toda vez que alguém olha para a espada nas minhas costas, recua meio passo. Talvez eu tenha sido alguém perigoso. Talvez ainda seja."),
+        DialogueLine("Kael", "Esta água limpa devolve o meu rosto... mas não me devolve um único nome antes de acordar sozinho perto daquelas pedras."),
+        DialogueLine("Kael", "Ninguém aqui sabe de onde eu vim — nem eu mesmo. Só vejo o jeito como os guardas encaram o aço negro nas minhas costas."),
         DialogueLine("Lina", "Você reparou como todo mundo pergunta por que eu carrego uma tesoura maior que o meu braço? Era do ateliê do meu pai, em Alta Pedra."),
         DialogueLine("Lina", "Ele forjava mantos para os guardiões do selo... até o dia em que cortou as amarras da própria família para que eu fugisse antes do desabamento."),
         DialogueLine("Lina", "Quando te achei naquela caverna, você parecia tão perdido quanto eu estive aos quinze. Por isso fiquei."),
@@ -166,8 +166,8 @@ object SettlementData {
     val CITY_FOUNTAIN_REFLECTION = listOf(
         DialogueLine("Lina", "É estranho voltar a Alta Pedra depois de tantos anos. As pedras parecem menores... e o medo que eu sentia parece muito maior."),
         DialogueLine("Lina", "Meu irmão subiu para o cume antes do selamento. Ele me disse: 'Faça cortes limpos, Lina. Não deixe o medo mastigar a costura.'"),
-        DialogueLine("Kaelen", "Cada passo em direção ao cume torna o peso desta lâmina mais familiar. Como uma lembrança que eu preferia não destrancar."),
-        DialogueLine("Kaelen", "Mas a verdade costuma doer menos que a mentira que a gente inventa para sobreviver. Vamos seguir em frente."),
+        DialogueLine("Kael", "Cada passo em direção ao cume torna o peso desta lâmina mais familiar. Como uma lembrança que eu preferia não destrancar."),
+        DialogueLine("Kael", "Mas a verdade costuma doer menos que a mentira que a gente inventa para sobreviver. Vamos seguir em frente."),
     )
     const val WORLD_BOUND_RX = 21.8f
     const val WORLD_BOUND_RZ = 25.4f

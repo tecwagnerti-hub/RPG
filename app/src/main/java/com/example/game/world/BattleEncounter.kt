@@ -204,8 +204,11 @@ object CombatHitRules {
  * Grandia I & II-style field enemy detection, alert jump, sprint chase, and territory leash rules.
  */
 object FieldChaseRules {
-    const val CHASE_SPEED_BOOST = 1.62f
-    const val AMBUSH_CHASE_SPEED_BOOST = 1.78f
+    const val HERO_WALK_SPEED = 6.1f
+    const val HERO_SPRINT_SPEED = 7.9f
+    const val CHASE_SPEED_MULTIPLIER_VS_HERO = 2.0f
+    const val CHASE_SPEED_BOOST = 2.0f
+    const val AMBUSH_CHASE_SPEED_BOOST = 2.15f
     const val DEFAULT_LEASH_DISTANCE = 15.0f
     const val AMBUSH_LEASH_DISTANCE = 17.0f
     const val ALERT_HOP_VELOCITY = 4.9f
@@ -219,6 +222,12 @@ object FieldChaseRules {
 
     fun chaseSpeedMultiplier(isAmbush: Boolean): Float =
         if (isAmbush) AMBUSH_CHASE_SPEED_BOOST else CHASE_SPEED_BOOST
+
+    /**
+     * Exact world-space pursuit speed: 2x the hero's sprint speed (15.8 u/s normal, ~17.0 u/s ambush).
+     */
+    fun chaseSpeedFor(isAmbush: Boolean): Float =
+        HERO_SPRINT_SPEED * chaseSpeedMultiplier(isAmbush)
 
     fun shouldBreakChase(
         distFromOrigin: Float,

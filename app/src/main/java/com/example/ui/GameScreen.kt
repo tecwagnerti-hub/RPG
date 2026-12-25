@@ -2178,7 +2178,7 @@ private fun GrandiaIpGauge(
                     borderColor = hBorder,
                     isActive = battle.heroIp.inActZone,
                     size = hSize,
-                    contentDesc = "Kaelen",
+                    contentDesc = "Kael",
                     modifier = Modifier.offset(x = hxDp, y = 0.dp),
                 )
             }
@@ -2238,7 +2238,7 @@ private fun HeroCompactPanel(
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Kaelen Nv.${hud.stats.level}", style = MaterialTheme.typography.titleSmall, color = ParchmentWhite)
+                Text("Kael Nv.${hud.stats.level}", style = MaterialTheme.typography.titleSmall, color = ParchmentWhite)
                 Text("${hud.stats.hp}/${hud.stats.maxHp}", style = MaterialTheme.typography.labelSmall, color = AmberGlow)
             }
             StatBar(fraction = hpFrac, fill = EmberCrimson, heightDp = 6)

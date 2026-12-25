@@ -116,7 +116,7 @@ private val ProceduralEmbers: List<MenuEmber> = List(32) { i ->
     val h2 = ((i * 41 + 11) % 89) / 89f
     val h3 = ((i * 29 + 7) % 67) / 67f
     val color = when (i % 5) {
-        0, 1 -> Color(0xFFFFC95C) // Kaelen amber ember
+        0, 1 -> Color(0xFFFFC95C) // Kael amber ember
         2 -> Color(0xFF42F59E)    // Rafah emerald mote
         3 -> Color(0xFFFF6E8A)    // Lina crimson spark
         else -> Color(0xFF7BE8FF) // Moonlit astral mote
@@ -442,7 +442,7 @@ private fun DrawScope.drawProceduralBladeCrest(
         }
     }
 
-    // Counter-rotating tri-element spirit arcs (Kaelen amber, Lina crimson, Rafah emerald)
+    // Counter-rotating tri-element spirit arcs (Kael amber, Lina crimson, Rafah emerald)
     rotate(degrees = -timeSec * 12f, pivot = center) {
         val arcSize = Size(radius * 1.64f, radius * 1.64f)
         val arcTopLeft = Offset(center.x - arcSize.width / 2f, center.y - arcSize.height / 2f)

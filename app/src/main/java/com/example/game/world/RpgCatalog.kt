@@ -961,13 +961,13 @@ object RpgCatalog {
         DROP_ICE_GLAND_ID to DropItemMeta(
             id = DROP_ICE_GLAND_ID,
             name = "Glândula de Gelo",
-            description = "Item raro obtido do Lobo-Espectral. Entregue ao velho na porta de madeira.",
+            description = "Glândula congelada de um lobo da névoa (Lobo-Espectral). Entregue ao velho na porta de pedra.",
             isKeyItem = true,
         ),
         DROP_DOOR_KEY_ID to DropItemMeta(
             id = DROP_DOOR_KEY_ID,
             name = "Chave Antiga",
-            description = "Entregue pelo velho misterioso. Abre a porta de madeira ao norte.",
+            description = "Entregue pelo velho misterioso. Abre a porta de pedra ao norte.",
             isKeyItem = true,
         ),
         DROP_SHADOW_FANG_ID to DropItemMeta(

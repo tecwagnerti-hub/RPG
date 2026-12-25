@@ -790,6 +790,7 @@ class ForestRpgRenderer(
     private var linaPendingTargetSlotId = 0
     private var activeCommandActor: PartyActor = PartyActor.HERO
     private var isLinaRescueBattle = false
+    private var pendingLinaPostRescueDialogue = false
     private var linaAtkBuffTurns = 0
     private var linaDefBuffTurns = 0
     private var linaSpdBuffTurns = 0
@@ -1725,7 +1726,7 @@ class ForestRpgRenderer(
             }
         }
         val actorLabel = when (actor) {
-            PartyActor.HERO -> "Kaelen"
+            PartyActor.HERO -> "Kael"
             PartyActor.LINA -> "Lina"
             PartyActor.RAFAH -> "Rafah"
         }
@@ -1797,7 +1798,7 @@ class ForestRpgRenderer(
             }
             DebugStage.TEST_ROOM -> {
                 enterTestRoomZone()
-                saveBannerText = "DEBUG: Sala de Testes — Kaelen, Lina & Rafah vs Sapos Nv.99"
+                saveBannerText = "DEBUG: Sala de Testes — Kael, Lina & Rafah vs Sapos Nv.99"
                 saveBannerTimer = 3.6f
             }
             DebugStage.NORMAL_BATTLE -> {
@@ -2708,7 +2709,7 @@ class ForestRpgRenderer(
         val moveFwd = input.getMoveForward()
         val inputMag = hypot(moveX.toDouble(), moveFwd.toDouble()).toFloat().coerceAtMost(1f)
 
-        val maxSpeed = if (input.isSprintHeld()) 7.9f else 6.1f
+        val maxSpeed = if (input.isSprintHeld()) FieldChaseRules.HERO_SPRINT_SPEED else FieldChaseRules.HERO_WALK_SPEED
         val desiredVel = if (inputMag > 0.04f) {
             val camForward = dirFromYaw(camYaw)
             val camRight = Vec3(-camForward.z, 0f, camForward.x)
@@ -3265,7 +3266,7 @@ class ForestRpgRenderer(
                 }
             }
             if (tryInteractWithNpcList(layout.npcs)) return
-            // Landmark story reflections (Kaelen & Lina develop organically without cloned NPCs!)
+            // Landmark story reflections (Kael & Lina develop organically without cloned NPCs!)
             val centerDist = hypot(heroPos.x.toDouble(), heroPos.z.toDouble()).toFloat()
             val reflectionLines = when {
                 worldZone == WorldZone.VILLAGE && centerDist <= 3.2f -> SettlementData.VILLAGE_WELL_REFLECTION
@@ -3331,16 +3332,28 @@ class ForestRpgRenderer(
                 cutsceneMode = CutsceneMode.OLD_MAN_DEPARTURE
                 cutsceneTimer = 2.4f
                 dialogueSpeaker = "Velho Misterioso"
-                dialogueText = "Ah... a Glândula de Gelo. Pegue esta chave."
+                dialogueText = "Hmm... um corte limpo. Pegue esta chave."
                 dialogueSubtle = false
                 phase = GamePhase.CUTSCENE
                 spawnBurst(oldManPos + Vec3(0f, 1.32f, 0.25f), 16, 0.96f, 0.80f, 0.36f)
             } else if (!stats.hasDoorKey) {
+                val lines = listOf(
+                    DialogueLine(
+                        "Velho Misterioso",
+                        "Uma espada pesada para quem parece ter acabado de despertar. Se pretende atravessar esta floresta, não há outro caminho além desta porta.",
+                    ),
+                    DialogueLine(
+                        "Velho Misterioso",
+                        "Meu cachorro está ardendo em febre lá na minha cabana, e só a Glândula de Gelo de um lobo da névoa pode salvá-lo. Traga isso para mim, e a passagem será sua.",
+                    ),
+                )
                 activeTalkNpcId = null
                 activeTalkFocusPos = oldManPos
+                dialogueQueue = lines
+                dialogueQueueIdx = 0
                 cutsceneMode = CutsceneMode.NPC_TALK
-                dialogueSpeaker = "Velho Misterioso"
-                dialogueText = "Esta porta só se abre com minha chave. Traga-me a Glândula de Gelo de um Lobo-Espectral... Quanto menos lobos restarem, maior a chance."
+                dialogueSpeaker = lines.first().speaker
+                dialogueText = lines.first().text
                 dialogueSubtle = false
                 phase = GamePhase.CUTSCENE
             }
@@ -3396,12 +3409,16 @@ class ForestRpgRenderer(
                         val fade = (1f - (t / 2.3f)).coerceIn(0f, 1f)
                         storyFadeAlpha = fade * fade
                         storyFlashbackSepia = 0f
-                        storyCaptionText = if (t < 3.0f) "Praia do Penhasco" else ""
+                        storyCaptionText = when {
+                            t < 4.0f -> "Capítulo 1: Cinzas na Maré"
+                            t < 6.4f -> "Praia do Penhasco"
+                            else -> ""
+                        }
                         storySubtitleText = when {
                             t < 1.2f -> ""
-                            t < 3.4f -> "Onde... estou?"
-                            t < 6.4f -> "Minha cabeça... não lembro meu passado, nem o que me jogou do penhasco."
-                            else -> "Preciso me levantar... mas há algo sombrio adormecido dentro de mim."
+                            t < 3.6f -> "Gosto de sal nos lábios... e o céu azul, alheio à dor latejando na minha cabeça."
+                            t < 6.8f -> "Kael... esse é meu nome. Sei falar e andar, mas todo o resto foi varrido como pegadas na maré alta."
+                            else -> "O que é aquilo brilhando sob o sol, perto da linha da maré...?"
                         }
 
                         heroPos = beachStartPos
@@ -3449,7 +3466,7 @@ class ForestRpgRenderer(
                         heroDizzyRollDeg = sin(t * 3.9f) * 4.5f
                         heroMoveSpeedNorm = 0.36f
                         heroWalkPhase += dt * 3.8f
-                        storySubtitleText = "Aquela espada caída... parece me pertencer."
+                        storySubtitleText = "Uma espada de metal escuro... uma sensação estranha puxa meu olhar para ela."
                         camPos = dampVec(camPos, Vec3(heroPos.x - 2.3f, 1.88f, heroPos.z + 3.4f), 4.2f, dt)
                         camLook = dampVec(camLook, beachSwordPos + Vec3(-0.2f, 0.45f, 0f), 4.8f, dt)
                     }
@@ -3467,7 +3484,7 @@ class ForestRpgRenderer(
                         heroLyingPitchDeg = kp.pelvisPitch
                         heroDizzyRollDeg = kp.pelvisRoll
 
-                        storySubtitleText = if (k < 0.54f) "Ao tocar a lâmina..." else "Uma memória violenta surge!"
+                        storySubtitleText = if (k < 0.54f) "Assim que envolvo o cabo desgastado..." else "Uma dor aguda atravessa minha mente — e tudo some em um clarão!"
                         if (k >= 0.54f && !beachSwordBurstDone) {
                             beachSwordBurstDone = true
                             beachSwordPickedUp = true
@@ -3510,7 +3527,7 @@ class ForestRpgRenderer(
                         // then edge crumbles and player plunges forward/down past the rock face.
                         storyFadeAlpha = (1f - (t / 0.55f)).coerceIn(0f, 1f)
                         storyCaptionText = "FLASHBACK"
-                        storySubtitleText = if (t < 1.15f) "A beira do abismo..." else "Não... a rocha cedeu!"
+                        storySubtitleText = if (t < 1.15f) "Sob o céu tempestuoso, à beira daquele penhasco..." else "Uma figura encapuzada lá no alto... observando minha queda!"
                         skipHeroForFpv = true
 
                         val lurch = ((t - 1.15f) / 1.05f).coerceIn(0f, 1f)
@@ -3536,7 +3553,7 @@ class ForestRpgRenderer(
                         // watching the hero's articulated ragdoll body plummet, hit two rock ledges, and slam onto the sand!
                         storyFadeAlpha = 0f
                         storyCaptionText = "FLASHBACK"
-                        storySubtitleText = "Quarenta metros de queda livre pelas pedras!"
+                        storySubtitleText = "Despencando na tempestade enquanto a figura encapuzada assistia lá do alto!"
                         skipHeroForFpv = false
                         val fallT = ((t - 2.2f) / 3.0f).coerceIn(0f, 1f)
 
@@ -3613,13 +3630,13 @@ class ForestRpgRenderer(
                             lerp(heroPos.z + 11.0f, 25.5f, reveal),
                         )
                         camPos = dampVec(camPos, desiredCam, 4.2f, dt)
-                        camLook = dampVec(camLook, Vec3(heroPos.x * 0.7f - 1.5f, (heroPos.y * 0.78f + 4.5f).coerceAtLeast(2.2f), -5.0f), 5.2f, dt)
+                        camLook = dampVec(camLook, Vec3(heroPos.x * 0.7f - 1.8f, (heroPos.y * 0.78f + 7.2f).coerceAtLeast(4.5f), -6.5f), 5.2f, dt)
                     }
                     t < 6.7f -> {
-                        // Lying limp unconscious at the foot of the towering 48m cliff
+                        // Lying limp unconscious at the foot of the towering 48m cliff beneath the hooded silhouette
                         storyFadeAlpha = 0f
                         storyCaptionText = "FLASHBACK"
-                        storySubtitleText = "E então... tudo ficou escuro."
+                        storySubtitleText = "Aquela espada é minha... e minhas mãos sabem exatamente como usá-la."
                         heroPos = beachStartPos
                         val kp = OpeningCutsceneAnimator.POSE_SUPINE
                         OpeningCutsceneAnimator.applyToRig(kp, heroAnimator.pose)
@@ -3627,8 +3644,8 @@ class ForestRpgRenderer(
                         heroLyingPitchDeg = kp.pelvisPitch
                         heroLyingDropY = 0f
                         heroDizzyRollDeg = kp.pelvisRoll
-                        camPos = dampVec(camPos, Vec3(4.5f, 6.2f, 21.5f), 2.2f, dt)
-                        camLook = dampVec(camLook, Vec3(-5.2f, 14.5f, -7.0f), 2.4f, dt)
+                        camPos = dampVec(camPos, Vec3(5.2f, 6.8f, 22.8f), 2.2f, dt)
+                        camLook = dampVec(camLook, Vec3(-4.2f, 24.5f, -9.2f), 2.4f, dt)
                     }
                     t < 7.6f -> {
                         val k = ((t - 6.7f) / 0.9f).coerceIn(0f, 1f)
@@ -3652,6 +3669,8 @@ class ForestRpgRenderer(
                 val primaryDesired = mid + side * 3.15f - dirToTarget * 1.95f + Vec3(0f, 0.85f, 0f)
                 val safe = if (worldZone == WorldZone.LABYRINTH) {
                     labyrinth.clipCameraPos(mid, primaryDesired)
+                } else if (worldZone == WorldZone.CAVERN) {
+                    cavernMap.clipCameraPos(mid, primaryDesired)
                 } else if (worldZone == WorldZone.INTERIOR) {
                     val room = currentInterior()
                     if (room != null) {
@@ -3721,11 +3740,11 @@ class ForestRpgRenderer(
                             val progress = if (path.isNotEmpty()) oldManPathIdx.toFloat() / path.size.toFloat() else 1f
                             oldManFade = if (progress > 0.72f) lerp(1f, 0.35f, ((progress - 0.72f) / 0.28f).coerceIn(0f, 1f)) else 1f
                         } else {
-                            // Just before disappearing completely, he whispers softly...
+                            // Just before disappearing completely, he looks over his shoulder with an enigmatic half-smile...
                             oldManState = OldManState.WHISPERING_LINE1
-                            cutsceneTimer = 2.85f
+                            cutsceneTimer = 3.1f
                             dialogueSpeaker = ""
-                            dialogueText = "Boa sorte, você vai precisar....."
+                            dialogueText = "Boa sorte, rapaz. Você vai precisar."
                             dialogueSubtle = true
                             emitHudSnapshot()
                         }
@@ -3738,9 +3757,10 @@ class ForestRpgRenderer(
 
                     OldManState.WHISPERING_LINE1 -> {
                         cutsceneTimer -= dt
-                        oldManWalkPhase += dt * 1.4f
-                        oldManPos = oldManPos + dirFromYaw(oldManYaw) * (0.28f * dt)
-                        oldManFade = damp(oldManFade, 0.16f, 1.8f, dt)
+                        val glanceYaw = yawFromDir(heroPos.x - oldManPos.x, heroPos.z - oldManPos.z)
+                        oldManYaw = lerpAngle(oldManYaw, glanceYaw, 1f - exp(-3.2f * dt))
+                        oldManWalkPhase += dt * 0.8f
+                        oldManFade = damp(oldManFade, 0.24f, 1.4f, dt)
                         camLook = dampVec(camLook, oldManPos + Vec3(0f, 1.25f, 0f), 3.5f, dt)
                         if (cutsceneTimer <= 0f) {
                             oldManState = OldManState.WHISPERING_DOTS
@@ -3843,7 +3863,7 @@ class ForestRpgRenderer(
                     grottoRootsProgress = 1f - (1f - rp) * (1f - rp) * (1f - rp)
                     if (!grottoRootsDustDone) {
                         grottoRootsDustDone = true
-                        dialogueText = "Raízes gigantes bloqueiam a saída!"
+                        dialogueText = "Vinhas gigantescas e esporos brilhantes sufocam a clareira!"
                         dialogueSubtle = true
                         screenShake = 0.92f
                         spawnDust(Vec3(0f, 0.2f, 5.4f), 26, 0.42f, 0.34f, 0.28f)
@@ -3860,7 +3880,7 @@ class ForestRpgRenderer(
                     heroYaw = lerpAngle(heroYaw, PI.toFloat(), 1f - exp(-8f * dt))
                     swordDrawnBlend = 1f
                     if (cutsceneTimer < 3.25f) {
-                        dialogueText = "DRÍADE ANCESTRAL — Guardiã da Gruta"
+                        dialogueText = "DRÍADE — Guardiã Corrompida da Floresta"
                         dialogueSubtle = true
                         screenShake = 0.55f
                         audioEngine?.playBossRoar()
@@ -3932,8 +3952,8 @@ class ForestRpgRenderer(
                         heroYaw = yawFromDir(arena.x - heroPos.x, arena.z - heroPos.z)
                         swordDrawnBlend = s
                         swordDrawReach = sin(s * PI.toFloat())
-                        dialogueSpeaker = "Kaelen"
-                        dialogueText = "Ela não vai aguentar sozinha…!"
+                        dialogueSpeaker = "Kael"
+                        dialogueText = "Esses gritos e esse choque de lâminas… ela não vai aguentar sozinha!"
                         dialogueSubtle = false
                         val heroSpot = arena + Vec3(0f, 0f, 9.2f)
                         heroPos = dampVec(heroPos, heroSpot, 4.2f, dt)
@@ -3957,7 +3977,7 @@ class ForestRpgRenderer(
                         }
                         linaPos = dampVec(linaPos, arena + Vec3(1.35f, 0f, 1.35f), 6f, dt)
                         linaYaw = PI.toFloat()
-                        dialogueSpeaker = "Kaelen"
+                        dialogueSpeaker = "Kael"
                         dialogueText = "Aguenta firme! Eu te cubro!"
                         dialogueSubtle = false
                         camPos = dampVec(camPos, arena + Vec3(0.4f, 3.2f, 7.6f), 4.8f, dt)
@@ -4159,13 +4179,14 @@ class ForestRpgRenderer(
     private fun enterTestRoomZone() {
         isBossBattle = false
         isLinaRescueBattle = false
+        pendingLinaPostRescueDialogue = false
         isTestRoomBattle = false
         battleEnemies.clear()
         battleMapLeader = null
         worldZone = WorldZone.TEST_ROOM
         linaJoined = true
         rafahJoined = true
-        // Guarantee Kaelen, Lina & Rafah are at least Lv. 24 with full SP/MP mastery for full testing!
+        // Guarantee Kael, Lina & Rafah are at least Lv. 24 with full SP/MP mastery for full testing!
         val minTestLv = 24
         if (stats.level < minTestLv) {
             val extra = minTestLv - stats.level
@@ -4532,7 +4553,7 @@ class ForestRpgRenderer(
         swordDrawnBlend = 0f
         storyFadeAlpha = 1f
         storyFlashbackSepia = 0f
-        storyCaptionText = "Praia do Penhasco"
+        storyCaptionText = "Capítulo 1: Cinzas na Maré"
         storySubtitleText = ""
         camPos = Vec3(beachStartPos.x + 1.4f, 1.05f, beachStartPos.z + 3.2f)
         camLook = Vec3(beachStartPos.x + 0.1f, 0.28f, beachStartPos.z)
@@ -4542,7 +4563,7 @@ class ForestRpgRenderer(
 
     private fun finishBeachOpeningToExplore() {
         enterBeachZoneExplore()
-        saveBannerText = "Siga pela areia até a passagem da Floresta!"
+        saveBannerText = "Siga pela areia até a floresta — a Lâmina Negra é sua."
         saveBannerTimer = 4.6f
         emitHudSnapshot()
     }
@@ -5116,15 +5137,18 @@ class ForestRpgRenderer(
                     m.deaggroTimer = FieldChaseRules.DEAGGRO_POP_DURATION_SEC
                     m.chaseStuckTimer = 0f
                 } else if (m.alertFreezeTimer <= 0f) {
-                    val chaseBoost = FieldChaseRules.chaseSpeedMultiplier(isAmbushSpawn)
+                    val chaseSpeed = FieldChaseRules.chaseSpeedFor(isAmbushSpawn)
+                    val totalStep = chaseSpeed * dt
+                    val subSteps = ((totalStep / 0.40f).toInt() + 1).coerceIn(1, 4)
+                    val subStepDist = totalStep / subSteps
                     val prevPos = m.pos
-                    val movedPos = clampMonsterPos(
-                        m.pos + dirToPlayer * (m.archetype.moveSpeed * chaseBoost * dt),
-                        m.archetype.hitRadius,
-                    )
-                    m.pos = movedPos
-                    val actualStep = hypot((movedPos.x - prevPos.x).toDouble(), (movedPos.z - prevPos.z).toDouble()).toFloat()
-                    if (actualStep < m.archetype.moveSpeed * dt * 0.25f) {
+                    var curPos = m.pos
+                    for (s in 0 until subSteps) {
+                        curPos = clampMonsterPos(curPos + dirToPlayer * subStepDist, m.archetype.hitRadius)
+                    }
+                    m.pos = curPos
+                    val actualStep = hypot((curPos.x - prevPos.x).toDouble(), (curPos.z - prevPos.z).toDouble()).toFloat()
+                    if (actualStep < chaseSpeed * dt * 0.25f) {
                         m.chaseStuckTimer += dt
                     } else {
                         m.chaseStuckTimer = (m.chaseStuckTimer - dt * 2f).coerceAtLeast(0f)
@@ -6037,7 +6061,7 @@ class ForestRpgRenderer(
             if (battleFlow == BattleFlowState.OUTCOME_WIN) {
                 val didLevelUp = battleVictoryResult?.leveledUp == true
                 if (didLevelUp && victoryAnimElapsed < 1.28f) {
-                    // Unified 360° backflip somersault matching Kaelen's exact curve!
+                    // Unified 360° backflip somersault matching Kael's exact curve!
                     val t = (victoryAnimElapsed / 1.28f).coerceIn(0f, 1f)
                     val f = ((t - 0.22f) / 0.52f).coerceIn(0f, 1f)
                     val ease = f * f * (3f - 2f * f)
@@ -8756,9 +8780,10 @@ class ForestRpgRenderer(
                 if (isLinaRescueBattle) {
                     linaJoined = true
                     isLinaRescueBattle = false
+                    pendingLinaPostRescueDialogue = true
                     syncLinaStatsWithHero(resetResources = true)
                     dialogueSpeaker = "Lina"
-                    dialogueText = "Valeu por me salvar! A minha Tesoura Gigante agora luta com você!"
+                    dialogueText = "Nada mal com essa espada escura...!"
                     dialogueSubtle = false
                     saveBannerText = "Lina entrou para o grupo! (Nv. $linaLevel)"
                     saveBannerTimer = 4.6f
@@ -10668,6 +10693,8 @@ class ForestRpgRenderer(
         if (battleTransitionTimer > 0f || pendingTransitionAction != null) return
         val defeatedBoss = isBossBattle
         val wasTestRoom = isTestRoomBattle
+        val launchLinaIntro = pendingLinaPostRescueDialogue && !wasTestRoom && !defeatedBoss
+        pendingLinaPostRescueDialogue = false
         triggerTransition(if (defeatedBoss) "DRÍADE DERROTADA!" else "FIM DE BATALHA", 0.78f) {
             if (!wasTestRoom) {
                 battleMapLeader?.let {
@@ -10708,7 +10735,30 @@ class ForestRpgRenderer(
             swordDrawReach = 0f
             heroActionAnimT = 0f
             heroActiveMove = HeroAnimMove.IDLE_OR_RUN
-            phase = GamePhase.EXPLORE
+            if (launchLinaIntro) {
+                val arena = cavernMap.linaEventPos ?: heroPos
+                heroPos = arena + Vec3(-1.25f, 0f, 0.85f)
+                linaPos = arena + Vec3(1.25f, 0f, 0.85f)
+                heroYaw = yawFromDir(linaPos.x - heroPos.x, linaPos.z - heroPos.z)
+                linaYaw = yawFromDir(heroPos.x - linaPos.x, heroPos.z - linaPos.z)
+                val introLines = listOf(
+                    DialogueLine("Lina", "Nada mal com essa espada escura... Meu nome é Lina. E você, quem é?"),
+                    DialogueLine("Kael", "Meu nome é Kael. Acordei naquela praia sem nenhuma lembrança... só sei meu nome e que caí de um penhasco."),
+                    DialogueLine("Lina", "Sem memória e carregando uma arma dessas? Isso parece o começo de um mistério grande demais para você resolver sozinho..."),
+                    DialogueLine("Lina", "Eu conheço gente e sei como procurar pistas. Vou com você até a próxima vila, e juntos vamos investigar quem você realmente é."),
+                )
+                dialogueQueue = introLines
+                dialogueQueueIdx = 0
+                dialogueSpeaker = introLines.first().speaker
+                dialogueText = introLines.first().text
+                dialogueSubtle = false
+                activeTalkNpcId = null
+                activeTalkFocusPos = linaPos
+                cutsceneMode = CutsceneMode.NPC_TALK
+                phase = GamePhase.CUTSCENE
+            } else {
+                phase = GamePhase.EXPLORE
+            }
             emitHudSnapshot()
         }
     }
@@ -10920,8 +10970,14 @@ class ForestRpgRenderer(
         val inSettlementEnv = inVillageEnv || inCityEnv
         val inCavernEnv = (worldZone == WorldZone.CAVERN) && !isBossBattle
         val dimFogScale = 1f - battleDimFactor * 0.62f
+        val isStormyFlashback = inBeachEnv && cutsceneMode == CutsceneMode.BEACH_FLASHBACK
+        val lightningPulse = if (isStormyFlashback) {
+            val cycle = (globalTime * 0.62f) % 1.0f
+            if (cycle > 0.90f && cycle < 0.96f) 0.55f else 0f
+        } else 0f
         val activeFogR = when {
-            inBeachEnv -> 0.42f * (1f - storyFlashbackSepia * 0.35f)
+            isStormyFlashback -> 0.14f + lightningPulse * 0.55f
+            inBeachEnv -> 0.34f
             inHighlandMap -> 0.54f
             inWorldMap -> 0.115f
             inInteriorEnv -> 0.11f
@@ -10936,7 +10992,8 @@ class ForestRpgRenderer(
             else -> fogR
         }
         val activeFogG = when {
-            inBeachEnv -> 0.54f * (1f - storyFlashbackSepia * 0.42f)
+            isStormyFlashback -> 0.18f + lightningPulse * 0.58f
+            inBeachEnv -> 0.58f
             inHighlandMap -> 0.72f
             inWorldMap -> 0.215f
             inInteriorEnv -> 0.085f
@@ -10951,7 +11008,8 @@ class ForestRpgRenderer(
             else -> fogG
         }
         val activeFogB = when {
-            inBeachEnv -> 0.66f * (1f - storyFlashbackSepia * 0.58f)
+            isStormyFlashback -> 0.26f + lightningPulse * 0.66f
+            inBeachEnv -> 0.86f
             inHighlandMap -> 0.88f
             inWorldMap -> 0.285f
             inInteriorEnv -> 0.075f
@@ -11007,7 +11065,12 @@ class ForestRpgRenderer(
         GLES30.glUniform1f(litShader.uHeroLightBoost, heroLightBoost)
         when {
             inBeachEnv -> {
-                GLES30.glUniform3f(litShader.uLightColor, 1.0f * glowBoost, 0.94f * glowBoost, 0.80f * glowBoost)
+                if (isStormyFlashback) {
+                    val lb = 0.68f + lightningPulse * 0.9f
+                    GLES30.glUniform3f(litShader.uLightColor, 0.72f * lb, 0.80f * lb, 0.98f * lb)
+                } else {
+                    GLES30.glUniform3f(litShader.uLightColor, 1.0f * glowBoost, 0.94f * glowBoost, 0.80f * glowBoost)
+                }
                 GLES30.glUniform3f(litShader.uShrinePos, beachGatePos.x, 2.4f, beachGatePos.z)
             }
             inHighlandMap -> {
@@ -11344,6 +11407,48 @@ class ForestRpgRenderer(
             val glint = 0.25f + sin(globalTime * 4.5f) * 0.18f
             GLES30.glUniform1f(litShader.uEmissive, glint)
             drawMesh(beachLifeMeshes.fallenSword, beachSwordPos.x, 0.05f, beachSwordPos.z, yawDeg = 32f, scale = 1.15f)
+            GLES30.glUniform1f(litShader.uEmissive, 0f)
+        }
+
+        // Mysterious hooded figure standing atop the colossal cliff watching Kael's fall during the stormy flashback
+        if (cutsceneMode == CutsceneMode.BEACH_FLASHBACK && cutsceneTimer >= 2.0f) {
+            val watcherPos = Vec3(-3.4f, 41.6f, -9.8f)
+            val watcherYawDeg = Math.toDegrees(yawFromDir(beachStartPos.x - watcherPos.x, beachStartPos.z - watcherPos.z).toDouble()).toFloat()
+            val sway = sin(globalTime * 2.4f) * 2.0f
+            GLES30.glUniform3f(litShader.uTint, 0.06f, 0.06f, 0.10f)
+            GLES30.glUniform1f(litShader.uFlash, 0f)
+            GLES30.glUniform1f(litShader.uEmissive, 0.02f)
+
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, watcherPos.x, watcherPos.y, watcherPos.z)
+            Matrix.rotateM(modelMatrix, 0, watcherYawDeg, 0f, 1f, 0f)
+            Matrix.rotateM(modelMatrix, 0, sway, 0f, 0f, 1f)
+            Matrix.scaleM(modelMatrix, 0, 2.05f, 2.05f, 2.05f)
+            uploadLitMatrix(modelMatrix)
+            oldManMeshes.body.draw()
+
+            drawChildXY(oldManMeshes.head, 0f, 1.38f, 0.13f, 22f, 0f)
+
+            // Both draped sleeves still at sides (no staff silhouette)
+            Matrix.translateM(upperMat, 0, modelMatrix, 0, -0.30f, 1.24f, 0.08f)
+            Matrix.rotateM(upperMat, 0, 8f, 1f, 0f, 0f)
+            uploadLitMatrix(upperMat)
+            oldManMeshes.leftUpperArm.draw()
+            Matrix.translateM(lowerMat, 0, upperMat, 0, 0f, -0.24f, 0f)
+            Matrix.rotateM(lowerMat, 0, -10f, 1f, 0f, 0f)
+            uploadLitMatrix(lowerMat)
+            oldManMeshes.leftForearm.draw()
+
+            Matrix.translateM(upperMat, 0, modelMatrix, 0, 0.30f, 1.24f, 0.08f)
+            Matrix.rotateM(upperMat, 0, 8f, 1f, 0f, 0f)
+            uploadLitMatrix(upperMat)
+            oldManMeshes.rightUpperArm.draw()
+            Matrix.translateM(lowerMat, 0, upperMat, 0, 0f, -0.24f, 0f)
+            Matrix.rotateM(lowerMat, 0, -10f, 1f, 0f, 0f)
+            uploadLitMatrix(lowerMat)
+            oldManMeshes.leftForearm.draw()
+
+            GLES30.glUniform3f(litShader.uTint, 1f, 1f, 1f)
             GLES30.glUniform1f(litShader.uEmissive, 0f)
         }
     }

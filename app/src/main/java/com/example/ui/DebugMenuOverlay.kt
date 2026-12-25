@@ -266,7 +266,7 @@ fun DebugMenuOverlay(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val heroes = listOf(
-                        Triple(PartyActor.HERO, "Kaelen (Espada)", AmberGold),
+                        Triple(PartyActor.HERO, "Kael (Espada)", AmberGold),
                         Triple(PartyActor.LINA, "Lina (Tesoura)", Color(0xFFFF6E8A)),
                         Triple(PartyActor.RAFAH, "Rafah (Lobisomem)", Color(0xFF3EF09A)),
                     )

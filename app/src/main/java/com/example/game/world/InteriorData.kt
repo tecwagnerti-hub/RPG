@@ -343,9 +343,10 @@ object InteriorData {
                     propKind = NpcPropKind.STAFF,
                     scale = 0.98f,
                     lines = listOf(
-                        DialogueLine("Ancião Orson", "Há quarenta invernos, a Caverna Úmida era apenas uma mina abandonada. Quando o primeiro tremor desceu da Serra Alta, fechamos as grades e juramos não olhar para trás."),
-                        DialogueLine("Ancião Orson", "Se você atravessou a saída ensolarada do último andar... então o selo antigo já não dorme. Na Cidadela de Alta Pedra, dentro do Grande Salão, o Cronista Vaelor guarda o que restou da verdade."),
-                        DialogueLine("Ancião Orson", "Um conselho de quem viu homens melhores ruírem: não confunda silêncio com paz. Quando a montanha cala demais, é porque está tomando fôlego."),
+                        DialogueLine("Ancião Orson", "Roupas encharcadas de lodo frio e poeira azulada nos ombros... Faz quarenta invernos que ninguém desce da trilha da Caverna Úmida assim."),
+                        DialogueLine("Kael", "Saímos de um túnel antigo mais abaixo. Eu acordei sozinho na costa sul, sem memória de quem sou ou de como fui parar lá embaixo."),
+                        DialogueLine("Ancião Orson", "Nenhuma estrada liga aquela costa às nossas montanhas há séculos — e ninguém sobrevivia às galerias seladas. Que você e a moça da tesoura estejam aqui é um sinal preocupante."),
+                        DialogueLine("Ancião Orson", "Se busca respostas sobre essa espada sombria, suba até a Cidadela de Alta Pedra e procure o Cronista Vaelor no Grande Salão. Quando a montanha cala demais, é porque está tomando fôlego."),
                     ),
                 ),
             ),
@@ -438,8 +439,8 @@ object InteriorData {
                     scale = 0.96f,
                     defaultPosture = NpcPosture.LEAN_REST,
                     lines = listOf(
-                        DialogueLine("Artesã Nádia", "Entalhei as portas desta vila quando era menina. Nunca imaginei ver estranhos saindo vivos daquela caverna antiga."),
-                        DialogueLine("Artesã Nádia", "As portas de Cinzabruna estão abertas para quem traz luz e não ferro frio."),
+                        DialogueLine("Artesã Nádia", "Não reconheço vocês dois... mas esse brilho cristalino nas suas botas só gruda em quem esteve bem fundo na rocha, perto da antiga mina."),
+                        DialogueLine("Artesã Nádia", "Estranhos raramente chegam até Cinzabruna. Fiquem perto da lareira enquanto puderem — as noites da serra não perdoam forasteiros."),
                     ),
                 ),
             ),
@@ -503,8 +504,10 @@ object InteriorData {
                     lines = listOf(
                         DialogueLine("Cronista Vaelor", "Olhe para os picos atrás desta fortaleza. O povo chama aquilo de 'Montanhas Mudas'... mas há registros de uma era em que a pedra gritava em ferro e fogo."),
                         DialogueLine("Cronista Vaelor", "Os antigos selaram um fragmento de vontade sob o cume. Eles não conseguiram destruí-lo — então ergueram a floresta, a caverna e esta cidadela como camadas de silêncio."),
-                        DialogueLine("Cronista Vaelor", "Sua espada... tem o mesmo corte frio da lâmina citada no último capítulo perdido. Se ela voltou para cá, talvez você não tenha caído naquela praia por acaso."),
-                        DialogueLine("Cronista Vaelor", "Quando estiver pronto para subir mais alto, descanse, melhore seu aço e ouça quem caminha ao seu lado. Os selos não rompem só carne — rompem convicções."),
+                        DialogueLine("Cronista Vaelor", "Espere... essa marca partida na guarda da sua espada. Já a vi nos pergaminhos perdidos da primeira guarda. De onde um forasteiro sem brasão tirou uma lâmina assim?"),
+                        DialogueLine("Kael", "Não sei. Só me lembro de acordar sozinho perto de um penhasco na costa, sem ninguém por perto... com essa espada ao meu lado."),
+                        DialogueLine("Cronista Vaelor", "Sozinho na costa? Nenhum dos nossos batedores vai ao litoral há décadas. Se a lâmina despertou justo quando as fendas do norte se abriram... a história é muito maior do que esta serra."),
+                        DialogueLine("Cronista Vaelor", "Descanse, melhore seu aço e ouça quem caminha ao seu lado. Os selos não rompem só carne — rompem convicções."),
                     ),
                 ),
                 SettlementNpcDef(
@@ -523,9 +526,9 @@ object InteriorData {
                     scale = 1.02f,
                     defaultPosture = NpcPosture.LEAN_REST,
                     lines = listOf(
-                        DialogueLine("Capitã Brenna", "Mantenho trinta lâminas nas muralhas e nenhuma delas conseguiu me dizer o que abriu as fissuras ao norte."),
-                        DialogueLine("Capitã Brenna", "Se você realmente veio da Caverna Úmida com vida, tem mais direito de ouvir isto que os nobres lá fora: algo grande acordou acima das nuvens."),
-                        DialogueLine("Capitã Brenna", "Não peço que lute por nossa coroa. Peço que não suba despreparado."),
+                        DialogueLine("Capitã Brenna", "Um mensageiro de Cinzabruna contou que dois desconhecidos surgiram do lado norte da mina velha. Achei que era exagero de taverna... até ver a poeira de cristal nas suas armaduras."),
+                        DialogueLine("Capitã Brenna", "Mantenho trinta lâminas nas muralhas e nenhuma delas conseguiu me dizer o que abriu as fissuras ao norte. Algo grande acordou acima das nuvens."),
+                        DialogueLine("Capitã Brenna", "Não peço que lute por nossa coroa — só não suba despreparado."),
                     ),
                 ),
                 SettlementNpcDef(
@@ -543,8 +546,8 @@ object InteriorData {
                     beardKind = NpcBeardKind.SHORT,
                     scale = 1.05f,
                     lines = listOf(
-                        DialogueLine("Lorde Aldric", "Poucos atravessam a Caverna Úmida sem perder a razão ou o pulso. Que você tenha chegado até este salão já é um presságio."),
-                        DialogueLine("Lorde Aldric", "Use o Arsenal e a Botica Arcana enquanto nossas forjas ainda queimam. A montanha não avisa duas vezes antes de partir."),
+                        DialogueLine("Lorde Aldric", "A Capitã Brenna me informou da sua chegada pelo vale. Há uma geração inteira ninguém cruza aquelas galerias subterrâneas vindo do sul."),
+                        DialogueLine("Lorde Aldric", "O mundo lá fora pode ter esquecido a nossa vigília, mas algo desperta além destas montanhas. Use o Arsenal e a Botica Arcana enquanto nossas forjas ainda queimam."),
                     ),
                 ),
             ),

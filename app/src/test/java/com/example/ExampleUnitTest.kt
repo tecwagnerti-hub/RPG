@@ -862,10 +862,14 @@ class ExampleUnitTest {
         assertTrue("NPCs must include >= 7 hairstyles/headgear (got ${hairStyles.size})", hairStyles.size >= 7)
         assertTrue("NPCs must carry >= 5 distinct hand props (got ${propKinds.size})", propKinds.size >= 5)
 
-        // Strictly zero Kaelen or Lina NPC clones in settlements!
+        // Strictly zero Kael or Lina NPC clones in settlements!
         assertTrue(
-            "No cloned Kaelen/Lina NPCs allowed in settlements",
-            allNpcs.none { it.name.contains("Kaelen", ignoreCase = true) || it.name.contains("Lina", ignoreCase = true) },
+            "No cloned Kael/Lina NPCs allowed in settlements",
+            allNpcs.none {
+                it.name.equals("Kael", ignoreCase = true) ||
+                    it.name.contains("Kaelen", ignoreCase = true) ||
+                    it.name.contains("Lina", ignoreCase = true)
+            },
         )
     }
 
@@ -940,13 +944,30 @@ class ExampleUnitTest {
         assertTrue("Stunned enemy IP must be pushed back", slot.ip <= 20f)
         assertEquals(false, hitRules.shouldAdvanceIp(hurtTimer = 0f, ipStallTimer = 0f, stunTurns = slot.stunTurns))
 
-        // 2. Grandia chase speed & territory leash limits
-        assertTrue(chase.chaseSpeedMultiplier(false) >= 1.55f)
+        // 2. Grandia chase speed (exact 2x hero sprint speed) & territory leash limits
+        assertEquals(chase.HERO_SPRINT_SPEED * 2.0f, chase.chaseSpeedFor(false), 0.001f)
+        assertTrue(chase.chaseSpeedFor(true) > chase.chaseSpeedFor(false))
+        assertTrue(chase.chaseSpeedMultiplier(false) >= 2.0f)
         assertTrue(chase.chaseSpeedMultiplier(true) > chase.chaseSpeedMultiplier(false))
         assertEquals(false, chase.shouldBreakChase(distFromOrigin = 8f, leashDist = 15f, hasLos = true, distToHero = 5f, visionRange = 7.4f, stuckTimer = 0f))
         assertEquals(true, chase.shouldBreakChase(distFromOrigin = 15.5f, leashDist = 15f, hasLos = true, distToHero = 4f, visionRange = 7.4f, stuckTimer = 0f))
         assertEquals(true, chase.shouldBreakChase(distFromOrigin = 6f, leashDist = 15f, hasLos = false, distToHero = 10f, visionRange = 7.4f, stuckTimer = 0f))
         assertEquals(true, chase.shouldBreakChase(distFromOrigin = 5f, leashDist = 15f, hasLos = true, distToHero = 4f, visionRange = 7.4f, stuckTimer = 2.0f))
+
+        // No village or citadel NPC mentions falling off a cliff or landing on the beach unprompted
+        val allNpcLines = (
+            com.example.game.world.SettlementData.villageLayout.npcs +
+                com.example.game.world.SettlementData.cityLayout.npcs +
+                com.example.game.world.InteriorData.all().flatMap { it.npcs }
+            ).flatMap { it.lines }
+            .filter { it.speaker != "Kael" }
+        assertTrue(
+            "No NPC should have omniscient knowledge of Kael's cliff/beach fall",
+            allNpcLines.none { line ->
+                val t = line.text.lowercase()
+                t.contains("caído naquela praia") || t.contains("caiu do penhasco") || t.contains("naquela praia")
+            },
+        )
 
         // 3. Cavern has zero pointless standalone arches or dry bridges, plus braziers and Floor 2 sightline
         for (f in 1..3) {

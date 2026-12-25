@@ -111,7 +111,7 @@ fun HeroPortraitSquare(
                     listOf(Color(0xFF4A3B28), Color(0xFF211C17), Color(0xFF141114)),
                 ),
             )
-            .semantics { contentDescription = "Kaelen" },
+            .semantics { contentDescription = "Kael" },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawHeroHead()

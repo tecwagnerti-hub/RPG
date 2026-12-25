@@ -204,7 +204,7 @@ internal fun GrandiaXtremePartyStrip(
         verticalAlignment = Alignment.Top,
     ) {
         GrandiaPartyMemberPlate(
-            name = "Kaelen",
+            name = "Kael",
             level = hud.stats.level,
             hp = hud.stats.hp,
             maxHp = hud.stats.maxHp,
@@ -1061,7 +1061,7 @@ internal fun GrandiaXtremeIpWheel(
             borderColor = if (battle.heroIp.inActZone) Color(0xFF8EF6FF) else GrandiaGoldBright,
             isActive = battle.heroIp.inActZone || (battle.flowState == com.example.game.world.BattleFlowState.PLAYER_COMMAND && battle.activeCommandActor == PartyActor.HERO),
             size = hSize,
-            contentDesc = "Kaelen",
+            contentDesc = "Kael",
             modifier = Modifier.offset { IntOffset(hxPx, hyPx) },
         )
 
