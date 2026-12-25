@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Lâmina Negra</string>
+    <string name="cd_attack">Atacar inimigo</string>
+    <string name="cd_camera_turn">Rotacionar câmera</string>
+    <string name="cd_controls_hint">Indicador de controles</string>
+    <string name="cd_pause">Pausar ou ver controles</string>
+    <string name="title_subtitle">Labirinto de Ferro</string>
+    <string name="btn_play">Entrar na Floresta</string>
+    <string name="btn_continue">Continuar</string>
+    <string name="btn_restart">Jogar Novamente</string>
+    <string name="controls_summary">Tela Deitada • Touch, Teclado (WASD / Q-E / 1-6) ou Joystick USB</string>
+    <string name="action_combo">Combo</string>
+    <string name="action_critical">Crítico</string>
+    <string name="action_special">Fúria</string>
+    <string name="action_guard">Guarda</string>
+    <string name="action_potion">Elixir</string>
+    <string name="action_flee">Recuar</string>
+    <string name="battle_defeat">Você Tombou</string>
+    <string name="lab_victory">Labirinto Purificado!</string>
+    <string name="lab_victory_sub">Todas as criaturas da floresta foram derrotadas.</string>
+</resources>

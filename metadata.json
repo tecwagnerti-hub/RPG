@@ -1,0 +1,6 @@
+{
+  "name": "Lâmina Negra",
+  "description": "RPG 3D low-poly em OpenGL ES 3.0 de exploração em labirinto florestal e combate por turnos com furtividade e suporte a touch, teclado e joystick USB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
