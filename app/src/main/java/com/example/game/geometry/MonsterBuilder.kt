@@ -123,6 +123,15 @@ enum class MonsterArchetype(
         visionRange = 7.8f,
         hitRadius = 0.94f,
     ),
+    STRAW_DUMMY(
+        displayName = "Boneco de Palha",
+        baseHp = 50000,
+        baseAtk = 0,
+        baseDef = 0.0f,
+        moveSpeed = 0.0f,
+        visionRange = 0.0f,
+        hitRadius = 1.05f,
+    ),
 }
 
 /**
@@ -182,6 +191,7 @@ object MonsterBuilder {
         MonsterArchetype.ABYSSAL_BAT to buildAbyssalBat(),
         MonsterArchetype.FROG_AGILE to buildFrog(isArcane = false),
         MonsterArchetype.FROG_MAGIC_RES to buildFrog(isArcane = true),
+        MonsterArchetype.STRAW_DUMMY to buildStrawDummy(),
     )
 
     /**
@@ -1729,4 +1739,253 @@ object MonsterBuilder {
             accent = accentHalo,
         )
     }
+
+    /**
+     * Training Boss: "Boneco de Palha" (Straw Dummy) — towering wooden cross-post with
+     * lashed burlap torso, stitched sack head with glowing target rune & conical straw hat,
+     * splayed straw cuffs/hem, bullseye chest plate, and a hovering emerald regeneration halo.
+     */
+    private fun buildStrawDummy(): MonsterMeshes {
+        val woodDark = Rgb(0.32f, 0.21f, 0.12f)
+        val woodMid = Rgb(0.47f, 0.32f, 0.18f)
+        val woodLight = Rgb(0.60f, 0.43f, 0.24f)
+        val burlapDark = Rgb(0.58f, 0.46f, 0.29f)
+        val burlapMid = Rgb(0.72f, 0.59f, 0.38f)
+        val burlapLight = Rgb(0.84f, 0.72f, 0.48f)
+        val strawGold = Rgb(0.92f, 0.77f, 0.30f)
+        val strawDark = Rgb(0.76f, 0.58f, 0.20f)
+        val ropeBrown = Rgb(0.44f, 0.31f, 0.16f)
+        val targetRed = Rgb(0.86f, 0.20f, 0.16f)
+        val targetCream = Rgb(0.96f, 0.92f, 0.80f)
+        val runeEmerald = Rgb(0.28f, 0.96f, 0.56f)
+        val runeGold = Rgb(0.98f, 0.84f, 0.26f)
+        val stitchDark = Rgb(0.20f, 0.14f, 0.10f)
+
+        val body = LowPolyBuilder().apply {
+            // Heavy stone/timber plinth base
+            addLathe(
+                rings = listOf(
+                    LatheRing(0.00f, 0.62f, 0.62f, woodDark),
+                    LatheRing(0.10f, 0.58f, 0.58f, woodMid),
+                    LatheRing(0.16f, 0.38f, 0.38f, woodDark),
+                    LatheRing(0.20f, 0.16f, 0.16f, woodMid),
+                ),
+                sides = 8,
+                center = Vec3(0f, 0f, 0f),
+            )
+            // Vertical timber stake up through the torso
+            addLathe(
+                rings = listOf(
+                    LatheRing(0.16f, 0.13f, 0.13f, woodDark),
+                    LatheRing(0.68f, 0.12f, 0.12f, woodMid),
+                    LatheRing(1.20f, 0.11f, 0.11f, woodLight),
+                    LatheRing(1.88f, 0.09f, 0.09f, woodDark),
+                ),
+                sides = 6,
+                center = Vec3(0f, 0f, 0f),
+            )
+            // Angled support struts at base
+            for (i in 0 until 4) {
+                val a = (i / 4f) * (2f * PI.toFloat()) + (PI.toFloat() / 4f)
+                val sx = cos(a)
+                val sz = sin(a)
+                addTubeAlongPoints(
+                    points = listOf(
+                        Vec3(sx * 0.48f, 0.10f, sz * 0.48f),
+                        Vec3(sx * 0.10f, 0.56f, sz * 0.10f),
+                    ),
+                    radii = listOf(0.065f, 0.055f),
+                    colors = listOf(woodDark, woodMid),
+                    sides = 5,
+                )
+            }
+            // Horizontal shoulder crossbar beam
+            addTubeAlongPoints(
+                points = listOf(Vec3(-0.98f, 1.56f, 0f), Vec3(0f, 1.58f, 0f), Vec3(0.98f, 1.56f, 0f)),
+                radii = listOf(0.068f, 0.088f, 0.068f),
+                colors = listOf(woodDark, woodMid, woodDark),
+                sides = 6,
+            )
+            // Burlap torso sack cinched at the waist
+            addLathe(
+                rings = listOf(
+                    LatheRing(0.66f, 0.30f, 0.30f, burlapDark),
+                    LatheRing(0.76f, 0.40f, 0.40f, burlapMid),
+                    LatheRing(0.94f, 0.31f, 0.31f, ropeBrown),
+                    LatheRing(1.10f, 0.44f, 0.44f, burlapMid),
+                    LatheRing(1.36f, 0.52f, 0.52f, burlapLight),
+                    LatheRing(1.56f, 0.48f, 0.48f, burlapMid),
+                    LatheRing(1.66f, 0.24f, 0.24f, ropeBrown),
+                ),
+                sides = 8,
+                center = Vec3(0f, 0f, 0f),
+            )
+            // Waist rope belt & straw skirt flare
+            addLathe(
+                rings = listOf(
+                    LatheRing(0.90f, 0.35f, 0.35f, ropeBrown),
+                    LatheRing(0.97f, 0.36f, 0.36f, woodDark),
+                ),
+                sides = 8,
+                center = Vec3(0f, 0f, 0f),
+            )
+            for (i in 0 until 12) {
+                val a = (i / 12f) * (2f * PI.toFloat())
+                val ox = cos(a)
+                val oz = sin(a)
+                val c = if (i % 2 == 0) strawGold else strawDark
+                addTubeAlongPoints(
+                    points = listOf(
+                        Vec3(ox * 0.26f, 0.72f, oz * 0.26f),
+                        Vec3(ox * 0.46f, 0.46f, oz * 0.46f),
+                    ),
+                    radii = listOf(0.055f, 0.022f),
+                    colors = listOf(strawDark, c),
+                    sides = 4,
+                )
+            }
+            // Front bullseye target shield mounted on chest
+            addBeveledPlate(
+                center = Vec3(0f, 1.32f, 0.50f),
+                widthBottom = 0.50f,
+                widthTop = 0.50f,
+                depthBottom = 0.08f,
+                depthTop = 0.08f,
+                height = 0.50f,
+                bevel = 0.05f,
+                color = targetRed,
+            )
+            addBeveledPlate(
+                center = Vec3(0f, 1.32f, 0.535f),
+                widthBottom = 0.32f,
+                widthTop = 0.32f,
+                depthBottom = 0.04f,
+                depthTop = 0.04f,
+                height = 0.32f,
+                bevel = 0.03f,
+                color = targetCream,
+            )
+            addDiamond(Vec3(0f, 1.32f, 0.57f), 0.10f, 0.10f, targetRed, 6)
+            // Back target emblem as well
+            addBeveledPlate(
+                center = Vec3(0f, 1.32f, -0.49f),
+                widthBottom = 0.40f,
+                widthTop = 0.40f,
+                depthBottom = 0.06f,
+                depthTop = 0.06f,
+                height = 0.40f,
+                bevel = 0.04f,
+                color = targetRed,
+            )
+            addDiamond(Vec3(0f, 1.32f, -0.53f), 0.11f, 0.11f, targetCream, 4)
+        }.buildGpuMesh()
+
+        val head = LowPolyBuilder().apply {
+            // Stuffed burlap sack head
+            addLathe(
+                rings = listOf(
+                    LatheRing(-0.26f, 0.18f, 0.18f, ropeBrown),
+                    LatheRing(-0.18f, 0.30f, 0.30f, burlapDark),
+                    LatheRing(0.02f, 0.36f, 0.36f, burlapLight),
+                    LatheRing(0.24f, 0.32f, 0.32f, burlapMid),
+                    LatheRing(0.38f, 0.18f, 0.18f, burlapDark),
+                ),
+                sides = 8,
+                center = Vec3(0f, 0f, 0f),
+            )
+            // Conical straw farmer hat with broad brim
+            addLathe(
+                rings = listOf(
+                    LatheRing(0.24f, 0.72f, 0.72f, strawDark),
+                    LatheRing(0.29f, 0.66f, 0.66f, strawGold),
+                    LatheRing(0.34f, 0.38f, 0.38f, ropeBrown),
+                    LatheRing(0.42f, 0.34f, 0.34f, strawGold),
+                    LatheRing(0.68f, 0.14f, 0.14f, strawDark),
+                    LatheRing(0.84f, 0.02f, 0.02f, strawGold),
+                ),
+                sides = 10,
+                center = Vec3(0f, 0f, 0f),
+            )
+            // Glowing stitched eyes + stitched smile
+            addDiamond(Vec3(-0.13f, 0.08f, 0.33f), 0.055f, 0.055f, runeEmerald, 4)
+            addDiamond(Vec3(0.13f, 0.08f, 0.33f), 0.055f, 0.055f, runeEmerald, 4)
+            addBeveledPlate(
+                center = Vec3(0f, -0.07f, 0.32f),
+                widthBottom = 0.24f,
+                widthTop = 0.24f,
+                depthBottom = 0.04f,
+                depthTop = 0.04f,
+                height = 0.045f,
+                bevel = 0.01f,
+                color = stitchDark,
+            )
+            // Cheek straw tufts peeking below brim
+            for (side in listOf(-1f, 1f)) {
+                addTubeAlongPoints(
+                    points = listOf(Vec3(side * 0.24f, 0.18f, 0.08f), Vec3(side * 0.44f, 0.06f, 0.16f)),
+                    radii = listOf(0.045f, 0.016f),
+                    colors = listOf(strawDark, strawGold),
+                    sides = 4,
+                )
+            }
+        }.buildGpuMesh()
+
+        fun buildStrawArm(side: Float): GpuMesh = LowPolyBuilder().apply {
+            // Draped sleeve along arm
+            addTubeAlongPoints(
+                points = listOf(
+                    Vec3(0f, 0.02f, 0f),
+                    Vec3(side * 0.26f, -0.06f, 0f),
+                    Vec3(side * 0.46f, -0.14f, 0.02f),
+                ),
+                radii = listOf(0.14f, 0.12f, 0.09f),
+                colors = listOf(burlapLight, burlapMid, ropeBrown),
+                sides = 6,
+            )
+            // Bursting straw hand tuft
+            for (i in 0 until 6) {
+                val a = (i / 6f) * (2f * PI.toFloat())
+                val ox = cos(a) * 0.09f
+                val oy = sin(a) * 0.09f
+                addTubeAlongPoints(
+                    points = listOf(
+                        Vec3(side * 0.45f, -0.14f, 0.02f),
+                        Vec3(side * 0.66f, -0.18f + oy, 0.02f + ox),
+                    ),
+                    radii = listOf(0.036f, 0.012f),
+                    colors = listOf(strawDark, if (i % 2 == 0) strawGold else strawDark),
+                    sides = 4,
+                )
+            }
+        }.buildGpuMesh()
+
+        val emptyMesh = LowPolyBuilder().buildGpuMesh()
+
+        val regenHalo = LowPolyBuilder().apply {
+            val segs = 12
+            val r = 0.62f
+            for (i in 0 until segs) {
+                val a = (i / segs.toFloat()) * (2f * PI.toFloat())
+                addDiamond(
+                    Vec3(cos(a) * r, 0f, sin(a) * r),
+                    0.062f,
+                    0.12f,
+                    if (i % 2 == 0) runeEmerald else runeGold,
+                    4,
+                )
+            }
+        }.buildGpuMesh()
+
+        return MonsterMeshes(
+            body = body,
+            head = head,
+            leftLimb = buildStrawArm(-1f),
+            rightLimb = buildStrawArm(1f),
+            leftBackLimb = emptyMesh,
+            rightBackLimb = emptyMesh,
+            tail = emptyMesh,
+            accent = regenHalo,
+        )
+    }
 }
+

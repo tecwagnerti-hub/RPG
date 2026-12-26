@@ -147,6 +147,7 @@ fun TitleMenuFlow(
     onStartStory: () -> Unit,
     onOpenSaves: () -> Unit,
     onOpenOptions: () -> Unit,
+    onPlaySelect: () -> Unit = {},
 ) {
     var enteredMainMenu by remember { mutableStateOf(false) }
 
@@ -238,7 +239,11 @@ fun TitleMenuFlow(
                     onStartStory = onStartStory,
                     onOpenSaves = onOpenSaves,
                     onOpenOptions = onOpenOptions,
-                    onBack = { enteredMainMenu = false },
+                    onPlaySelect = onPlaySelect,
+                    onBack = {
+                        onPlaySelect()
+                        enteredMainMenu = false
+                    },
                 )
             }
         }
@@ -908,6 +913,7 @@ private fun MainMenuOverlay(
     onStartStory: () -> Unit,
     onOpenSaves: () -> Unit,
     onOpenOptions: () -> Unit,
+    onPlaySelect: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     var focusedIndex by remember { mutableIntStateOf(0) }
@@ -918,8 +924,14 @@ private fun MainMenuOverlay(
         if (!navEnabled || gamepadEvents == null) return@LaunchedEffect
         gamepadEvents.collect { ev ->
             when (ev) {
-                GamepadNavEvent.UP -> focusedIndex = (focusedIndex + itemCount - 1) % itemCount
-                GamepadNavEvent.DOWN -> focusedIndex = (focusedIndex + 1) % itemCount
+                GamepadNavEvent.UP -> {
+                    focusedIndex = (focusedIndex + itemCount - 1) % itemCount
+                    onPlaySelect()
+                }
+                GamepadNavEvent.DOWN -> {
+                    focusedIndex = (focusedIndex + 1) % itemCount
+                    onPlaySelect()
+                }
                 GamepadNavEvent.CONFIRM -> when (focusedIndex) {
                     0 -> onStartStory()
                     1 -> onOpenSaves()

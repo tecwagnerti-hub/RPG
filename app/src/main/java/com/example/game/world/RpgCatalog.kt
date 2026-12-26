@@ -1147,7 +1147,23 @@ object RpgCatalog {
         com.example.game.geometry.MonsterArchetype.DRYAD_RIGHT_ARM -> ElementType.WATER
         com.example.game.geometry.MonsterArchetype.FROG_AGILE -> ElementType.WIND
         com.example.game.geometry.MonsterArchetype.FROG_MAGIC_RES -> ElementType.WATER
+        com.example.game.geometry.MonsterArchetype.STRAW_DUMMY -> ElementType.EARTH
     }
+
+    /** Exclusive training-dummy boss skill: restores 100% HP even when incapacitated. */
+    val enemyFullHealSkill = SkillDef(
+        id = "enemy_full_heal",
+        name = "Cura Total",
+        resource = SkillResource.MP,
+        elements = listOf(ElementType.WATER),
+        grade = 3,
+        cost = 0,
+        powerMult = 0f,
+        baseCastSpeed = 12f,
+        healHp = 99999,
+        buffType = BuffType.HEAL,
+        summary = "Restaura 100% do PV mesmo sob efeito de incapacidade.",
+    )
 
     /**
      * Monster skill pool tied to its element, now including natural elemental buffs!
@@ -1188,6 +1204,8 @@ object RpgCatalog {
                 listOf("mp1_wind", "mp_buff_wind")
             com.example.game.geometry.MonsterArchetype.FROG_MAGIC_RES ->
                 listOf("mp1_water", "mp_buff_earth")
+            com.example.game.geometry.MonsterArchetype.STRAW_DUMMY ->
+                return listOf(enemyFullHealSkill)
         }
         return ids.mapNotNull { skillById(it) }
     }

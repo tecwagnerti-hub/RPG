@@ -330,6 +330,7 @@ object BattleFormationGenerator {
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM,
             -> buildDryadBossFormation()
+            MonsterArchetype.STRAW_DUMMY -> listOf(MonsterArchetype.STRAW_DUMMY)
         }
     }
 
@@ -391,6 +392,7 @@ object BattleFormationGenerator {
         MonsterArchetype.DRYAD_RIGHT_ARM -> 7.8f
         MonsterArchetype.FROG_AGILE -> 13.2f
         MonsterArchetype.FROG_MAGIC_RES -> 6.4f
+        MonsterArchetype.STRAW_DUMMY -> 6.2f
     }
 
     fun scaleEnemyHp(baseHp: Int, isLeader: Boolean, groupSize: Int): Int {

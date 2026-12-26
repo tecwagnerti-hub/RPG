@@ -57,6 +57,7 @@ fun IpPortraitBadge(
         archetype == MonsterArchetype.DRYAD_RIGHT_ARM -> Brush.radialGradient(listOf(Color(0xFF28341E), Color(0xFF10150E)))
         archetype == MonsterArchetype.FROG_AGILE -> Brush.radialGradient(listOf(Color(0xFF1F572D), Color(0xFF0A1C11)))
         archetype == MonsterArchetype.FROG_MAGIC_RES -> Brush.radialGradient(listOf(Color(0xFF2A366B), Color(0xFF0E122B)))
+        archetype == MonsterArchetype.STRAW_DUMMY -> Brush.radialGradient(listOf(Color(0xFF6B4C22), Color(0xFF1F160B)))
         else -> Brush.radialGradient(listOf(Color(0xFF2B2432), Color(0xFF100E14)))
     }
 
@@ -95,6 +96,7 @@ fun IpPortraitBadge(
                 archetype == MonsterArchetype.DRYAD_RIGHT_ARM -> drawDryadClaw(mirror = true)
                 archetype == MonsterArchetype.FROG_AGILE -> drawFrogHead(isArcane = false)
                 archetype == MonsterArchetype.FROG_MAGIC_RES -> drawFrogHead(isArcane = true)
+                archetype == MonsterArchetype.STRAW_DUMMY -> drawStrawDummyHead()
             }
         }
     }
@@ -780,4 +782,28 @@ private fun DrawScope.drawFrogHead(isArcane: Boolean) {
         val gem = Path().apply { moveTo(cx, h * 0.16f); lineTo(w * 0.57f, h * 0.30f); lineTo(cx, h * 0.42f); lineTo(w * 0.43f, h * 0.30f); close() }
         drawPath(gem, crest)
     }
+}
+
+private fun DrawScope.drawStrawDummyHead() {
+    val w = size.width
+    val h = size.height
+    val cx = w * 0.5f
+    // Straw hat brim + crown
+    drawOval(color = Color(0xFFB8852C), topLeft = Offset(w * 0.06f, h * 0.24f), size = Size(w * 0.88f, h * 0.18f))
+    drawOval(color = Color(0xFFE8B94A), topLeft = Offset(w * 0.28f, h * 0.10f), size = Size(w * 0.44f, h * 0.22f))
+    drawRect(color = Color(0xFFC93E3E), topLeft = Offset(w * 0.28f, h * 0.25f), size = Size(w * 0.44f, h * 0.055f))
+    // Burlap sack face
+    drawOval(color = Color(0xFFC9A675), topLeft = Offset(w * 0.18f, h * 0.30f), size = Size(w * 0.64f, h * 0.56f))
+    // Dark stitched X eyes
+    val stroke = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
+    drawLine(Color(0xFF231811), Offset(w * 0.31f, h * 0.46f), Offset(w * 0.41f, h * 0.56f), strokeWidth = w * 0.055f)
+    drawLine(Color(0xFF231811), Offset(w * 0.41f, h * 0.46f), Offset(w * 0.31f, h * 0.56f), strokeWidth = w * 0.055f)
+    drawLine(Color(0xFF231811), Offset(w * 0.59f, h * 0.46f), Offset(w * 0.69f, h * 0.56f), strokeWidth = w * 0.055f)
+    drawLine(Color(0xFF231811), Offset(w * 0.69f, h * 0.46f), Offset(w * 0.59f, h * 0.56f), strokeWidth = w * 0.055f)
+    // Red stitched smile
+    val grin = Path().apply {
+        moveTo(w * 0.32f, h * 0.69f)
+        quadraticTo(cx, h * 0.78f, w * 0.68f, h * 0.69f)
+    }
+    drawPath(grin, Color(0xFFC93E3E), style = stroke)
 }

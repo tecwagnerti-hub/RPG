@@ -94,6 +94,7 @@ fun GameMenuOverlay(
     onEquipGear: (EquipSlot, String?) -> Unit,
     onOpenSaveSlots: () -> Unit = {},
     onOpenOptions: () -> Unit = {},
+    onPlaySelect: () -> Unit = {},
 ) {
     var activeTab by remember { mutableStateOf(MenuTab.SKILLS) }
     var railFocused by remember { mutableStateOf(true) }
@@ -122,46 +123,56 @@ fun GameMenuOverlay(
                     val next = (activeTab.ordinal + MenuTab.entries.size - 1) % MenuTab.entries.size
                     activeTab = MenuTab.entries[next]
                     if (railFocused) railFocusIndex = next
+                    onPlaySelect()
                 }
                 GamepadNavEvent.TAB_NEXT -> {
                     val next = (activeTab.ordinal + 1) % MenuTab.entries.size
                     activeTab = MenuTab.entries[next]
                     if (railFocused) railFocusIndex = next
+                    onPlaySelect()
                 }
                 GamepadNavEvent.OPEN_BAG -> {
                     activeTab = MenuTab.BAG
                     railFocusIndex = MenuTab.BAG.ordinal
                     railFocused = false
+                    onPlaySelect()
                 }
                 GamepadNavEvent.OPEN_EQUIP -> {
                     activeTab = MenuTab.EQUIP
                     railFocusIndex = MenuTab.EQUIP.ordinal
                     railFocused = false
+                    onPlaySelect()
                 }
                 GamepadNavEvent.START -> onResume()
                 GamepadNavEvent.BACK -> {
+                    onPlaySelect()
                     if (!railFocused) railFocused = true else onResume()
                 }
                 GamepadNavEvent.UP -> if (railFocused) {
                     railFocusIndex = (railFocusIndex + 6) % 7
                     if (railFocusIndex in 0..2) activeTab = MenuTab.entries[railFocusIndex]
+                    onPlaySelect()
                 }
                 GamepadNavEvent.DOWN -> if (railFocused) {
                     railFocusIndex = (railFocusIndex + 1) % 7
                     if (railFocusIndex in 0..2) activeTab = MenuTab.entries[railFocusIndex]
+                    onPlaySelect()
                 }
                 GamepadNavEvent.RIGHT -> if (railFocused) {
                     if (railFocusIndex == 5) railFocusIndex = 6
                     else railFocused = false
+                    onPlaySelect()
                 }
                 GamepadNavEvent.LEFT -> if (railFocused && railFocusIndex == 6) {
                     railFocusIndex = 5
+                    onPlaySelect()
                 }
                 GamepadNavEvent.CONFIRM -> if (railFocused) {
                     when (railFocusIndex) {
                         0, 1, 2 -> {
                             activeTab = MenuTab.entries[railFocusIndex]
                             railFocused = false
+                            onPlaySelect()
                         }
                         3 -> onOpenSaveSlots()
                         4 -> onOpenOptions()
@@ -272,6 +283,7 @@ fun GameMenuOverlay(
                         stats = hud.stats,
                         activeTab = activeTab,
                         onSelectTab = {
+                            if (activeTab != it) onPlaySelect()
                             activeTab = it
                             railFocusIndex = it.ordinal
                         },
@@ -295,6 +307,7 @@ fun GameMenuOverlay(
                         activeTab = activeTab,
                         focusedIndex = if (showGamepadFocus && railFocused) railFocusIndex else -1,
                         onSelectTab = {
+                            if (activeTab != it) onPlaySelect()
                             activeTab = it
                             railFocusIndex = it.ordinal
                         },

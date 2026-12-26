@@ -170,16 +170,19 @@ class GameViewModel : ViewModel() {
     }
 
     fun openSavePicker() {
+        audioEngine?.playUiSelect()
         refreshSaveSlots()
         _savePickerMode.value = SavePickerMode.SAVE
     }
 
     fun openLoadPicker() {
+        audioEngine?.playUiSelect()
         refreshSaveSlots()
         _savePickerMode.value = SavePickerMode.LOAD
     }
 
     fun closeSavePicker() {
+        audioEngine?.playUiSelect()
         _savePickerMode.value = null
     }
 
@@ -225,11 +228,17 @@ class GameViewModel : ViewModel() {
     }
 
     fun openOptions() {
+        audioEngine?.playUiSelect()
         _optionsMenuOpen.value = true
     }
 
     fun closeOptions() {
+        audioEngine?.playUiSelect()
         _optionsMenuOpen.value = false
+    }
+
+    fun playUiSelect() {
+        audioEngine?.playUiSelect()
     }
 
     fun markMenuReady() {

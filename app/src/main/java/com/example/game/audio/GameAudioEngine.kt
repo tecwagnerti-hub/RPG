@@ -336,7 +336,7 @@ class GameAudioEngine(context: Context) {
     fun playChestOpen() = playSfx("chest_open", volume = 0.85f, priority = 2)
     fun playSaveCrystal() = playSfx("save_crystal", volume = 0.85f, priority = 2)
     fun playBattleStart() = playSfx("battle_start", volume = 0.92f, priority = 3)
-    fun playUiSelect() = playSfx("ui_select", volume = 0.55f, rate = 0.96f + Random.nextFloat() * 0.08f, priority = 1)
+    fun playUiSelect() = playSfx("ui_select", volume = 0.72f, rate = 0.98f + Random.nextFloat() * 0.07f, priority = 2)
     fun playCancelHit() = playSfx("cancel_hit", volume = 0.95f, priority = 3)
     fun playGuard() = playSfx("guard", volume = 0.78f, priority = 2)
     fun playPotion() = playSfx("potion", volume = 0.82f, priority = 2)
@@ -369,13 +369,8 @@ class GameAudioEngine(context: Context) {
         playSfx(key, volume = if (intense) 0.88f else 0.72f, rate = jitter, priority = 2)
     }
 
-    fun playActorCastVoice(actor: PartyActor, isSp: Boolean) {
-        val prefix = when (actor) {
-            PartyActor.HERO -> "kael"
-            PartyActor.LINA -> "lina"
-            PartyActor.RAFAH -> "rafah"
-        }
-        playSfx("${prefix}_cast", volume = 0.78f, rate = 0.96f + Random.nextFloat() * 0.08f, priority = 2)
+    fun playActorCastVoice(@Suppress("UNUSED_PARAMETER") actor: PartyActor, isSp: Boolean) {
+        // No character voice when starting conjuration; keep only the arcane charge SFX.
         playCastStart(isSp = isSp, isHeal = false)
     }
 
@@ -475,6 +470,7 @@ class GameAudioEngine(context: Context) {
             MonsterArchetype.ABYSSAL_BAT -> playSfx("monster_wraith", volume = 0.82f, rate = rate * 1.38f, priority = 2)
             MonsterArchetype.FROG_AGILE -> playSfx("frog_attack", volume = 0.78f, rate = rate * 1.18f, priority = 2)
             MonsterArchetype.FROG_MAGIC_RES -> playSfx("frog_attack", volume = 0.84f, rate = rate * 0.78f, priority = 2)
+            MonsterArchetype.STRAW_DUMMY -> playBuff()
             MonsterArchetype.DRYAD_CORE,
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_roar", volume = 0.95f, rate = rate, priority = 3)
@@ -484,6 +480,7 @@ class GameAudioEngine(context: Context) {
     fun playMonsterCast(archetype: MonsterArchetype) {
         val rate = 0.94f + Random.nextFloat() * 0.12f
         when (archetype) {
+            MonsterArchetype.STRAW_DUMMY -> playBuff()
             MonsterArchetype.DRYAD_CORE,
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_cast", volume = 0.96f, rate = rate, priority = 3)
@@ -506,6 +503,7 @@ class GameAudioEngine(context: Context) {
             MonsterArchetype.CAVE_CRAWLER -> playSfx("crawler_hurt", volume = 0.80f, rate = rate, priority = 2)
             MonsterArchetype.FROG_AGILE -> playSfx("frog_hurt", volume = 0.78f, rate = rate * 1.14f, priority = 2)
             MonsterArchetype.FROG_MAGIC_RES -> playSfx("frog_hurt", volume = 0.82f, rate = rate * 0.76f, priority = 2)
+            MonsterArchetype.STRAW_DUMMY -> playSfx("brute_hurt", volume = 0.72f, rate = rate * 1.18f, priority = 1)
             MonsterArchetype.DRYAD_CORE,
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM -> playSfx("boss_hurt", volume = 0.92f, rate = rate, priority = 3)

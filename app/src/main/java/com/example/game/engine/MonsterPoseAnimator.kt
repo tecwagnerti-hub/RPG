@@ -69,6 +69,7 @@ object MonsterPoseAnimator {
     ) {
         val isWolf = archetype == MonsterArchetype.STALKER || archetype == MonsterArchetype.SPECTRAL_WOLF
         val isFrog = archetype == MonsterArchetype.FROG_AGILE || archetype == MonsterArchetype.FROG_MAGIC_RES
+        val isDummy = archetype == MonsterArchetype.STRAW_DUMMY
         val isDryad = archetype == MonsterArchetype.DRYAD_CORE ||
             archetype == MonsterArchetype.DRYAD_LEFT_ARM ||
             archetype == MonsterArchetype.DRYAD_RIGHT_ARM
@@ -193,6 +194,12 @@ object MonsterPoseAnimator {
                         tLYaw = -8f + sin(globalTime * 1.1f) * 5f
                         tRPitch = -10f - fierceBreath * 10f
                         tRYaw = 8f - sin(globalTime * 1.1f) * 5f
+                    }
+                    isDummy -> {
+                        tBob = 0f
+                        tBodyRoll = sin(globalTime * 1.4f + animPhase * 0.2f) * 2.2f
+                        tHeadYaw = sin(globalTime * 0.9f) * 5.0f
+                        tHalo = 54f
                     }
                 }
                 blend = 9.0f
@@ -396,6 +403,11 @@ object MonsterPoseAnimator {
                         tHalo = 300f
                         tr = 0.90f; tg = 1.18f; tb = 1.65f + pulse * 0.25f
                     }
+                    MonsterArchetype.STRAW_DUMMY -> {
+                        tBodyRoll = sin(globalTime * 7f) * 4f
+                        tHalo = 240f
+                        tr = 0.85f + pulse * 0.25f; tg = 1.38f + pulse * 0.22f; tb = 0.82f
+                    }
                 }
                 blend = 11f
             }
@@ -494,6 +506,12 @@ object MonsterPoseAnimator {
                         tLBPitch = lerp(16f, 82f, snap) * (1f - rec)
                         tRBPitch = lerp(16f, 82f, snap) * (1f - rec)
                         tHalo = 380f
+                    }
+                    MonsterArchetype.STRAW_DUMMY -> {
+                        // Cura Total shimmer pulse (never swings!)
+                        tBodyRoll = sin(p * 18f) * 6f * (1f - rec)
+                        tHalo = 420f
+                        tr = 0.72f + pulse * 0.45f; tg = 1.55f; tb = 0.90f
                     }
                 }
             }
@@ -610,6 +628,14 @@ object MonsterPoseAnimator {
                         tr = lerp(1.1f, 0.16f, fade)
                         tg = lerp(1.4f, 0.18f, fade)
                         tb = lerp(if (archetype == MonsterArchetype.FROG_MAGIC_RES) 1.7f else 0.9f, 0.18f, fade)
+                    }
+                    MonsterArchetype.STRAW_DUMMY -> {
+                        tBodyPitch = lerp(0f, -85f, smoothFall)
+                        tBodyRoll = sin(p * 30f) * 18f * (1f - fade)
+                        tHalo = 620f
+                        tr = lerp(1.85f, 0.25f, fade)
+                        tg = lerp(1.15f, 0.16f, fade)
+                        tb = lerp(0.32f, 0.10f, fade)
                     }
                 }
             }

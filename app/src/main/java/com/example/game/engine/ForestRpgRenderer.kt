@@ -977,10 +977,97 @@ class ForestRpgRenderer(
     private var rafahMpDirectProgress: MutableMap<String, Float> = mutableMapOf()
     private val deferredRafahHits = LinkedHashMap<Int, DeferredLinaHit>()
 
-    // Debug-only Test Room (Lv. 99 Frogs — low damage)
+    // Debug-only Test Room (Lv. 99 Frogs — low damage + Straw Dummy Training Boss)
     private val testRoomMonsters = ArrayList<MonsterEntity>()
     private var isTestRoomBattle = false
+    private var dummyAttackedThisRound = false
+    private var dummyIdleActionsCount = 0
+    private var dummyExploding = false
     private val CAVERN_BONUS_LEVEL = 5
+
+    private fun isStrawDummyBattle(): Boolean =
+        battleEnemies.any { it.entity.archetype == MonsterArchetype.STRAW_DUMMY }
+
+    private fun livingPartyCount(): Int =
+        (if (stats.hp > 0) 1 else 0) +
+            (if (linaInBattle && linaHp > 0) 1 else 0) +
+            (if (rafahInBattle && rafahHp > 0) 1 else 0)
+
+    private fun triggerStrawDummyFullHeal(slot: BattleEnemySlot) {
+        if (dummyExploding) return
+        slot.entity.hp = slot.entity.maxHp
+        slot.entity.alive = true
+        slot.deathTimer = 0f
+        slot.deathDustSpawned = false
+        slot.entity.defeatScale = 1.0f
+        slot.queuedIsSkill = true
+        slot.queuedSkill = RpgCatalog.enemyFullHealSkill
+        slot.queuedActionLabel = "Cura Total"
+        slot.stunTurns = 0
+        slot.stunTimer = 0f
+        slot.ipStallTimer = 0f
+        slot.missStunIndicator = false
+        if (slot.actMode == ActorActMode.MISS_STUN) slot.actMode = ActorActMode.NONE
+        triggerImpactWave(slot.entity.pos, 0.28f, 0.96f, 0.56f)
+        spawnBurst(slot.entity.pos + Vec3(0f, 1.45f, 0f), 28, 0.28f, 0.96f, 0.56f)
+        spawnBurst(slot.entity.pos + Vec3(0f, 1.45f, 0f), 14, 0.98f, 0.86f, 0.28f)
+        audioEngine?.playBuff()
+        battleLastDamageText = "+${slot.entity.maxHp}"
+        battleLastDamageToEnemy = true
+        battleCancelFlashText = "CURA TOTAL!"
+        battleBannerText = "Boneco de Palha usou Cura Total! (100% PV)"
+        cancelFlashTimer = 1.25f
+        emitHudSnapshot()
+    }
+
+    private fun onDummyDamagedByParty(slot: BattleEnemySlot) {
+        if (dummyExploding) return
+        dummyIdleActionsCount = 0
+        dummyAttackedThisRound = true
+        if (slot.entity.hp <= 0) {
+            triggerStrawDummyFullHeal(slot)
+        }
+    }
+
+    private fun onPartyNonAttackActionAgainstDummy() {
+        if (!isStrawDummyBattle() || dummyExploding || pendingVictoryTransition) return
+        dummyIdleActionsCount++
+        val needed = livingPartyCount().coerceAtLeast(1)
+        if (dummyIdleActionsCount >= needed) {
+            triggerStrawDummySelfDestruct()
+        } else {
+            battleBannerText = "Boneco de Palha: sem ataques ($dummyIdleActionsCount/$needed)"
+        }
+    }
+
+    private fun triggerStrawDummySelfDestruct() {
+        if (dummyExploding) return
+        val dummy = battleEnemies.firstOrNull { it.entity.archetype == MonsterArchetype.STRAW_DUMMY } ?: return
+        dummyExploding = true
+        dummy.entity.hp = 0
+        dummy.entity.alive = false
+        dummy.deathTimer = 1.45f
+        dummy.deathDustSpawned = false
+        dummy.entity.defeatScale = 1.0f
+        dummy.stunTurns = 0
+        dummy.queuedIsSkill = false
+        dummy.queuedSkill = null
+        spawnWoodExplosion(dummy.entity.pos, 54)
+        spawnBurst(dummy.entity.pos + Vec3(0f, 1.35f, 0f), 44, 1.0f, 0.72f, 0.18f)
+        spawnBurst(dummy.entity.pos + Vec3(0f, 1.55f, 0f), 28, 1.0f, 0.34f, 0.10f)
+        spawnDust(dummy.entity.pos + Vec3(0f, 0.12f, 0f), 22, 0.90f, 0.76f, 0.42f)
+        triggerImpactWave(dummy.entity.pos, 1.0f, 0.56f, 0.16f)
+        screenShake = 1.0f
+        audioEngine?.playMonsterDie(MonsterArchetype.STRAW_DUMMY, isBoss = true)
+        battleCancelFlashText = "BOOM!"
+        battleLastDamageText = "EXPLODIU!"
+        battleLastDamageToEnemy = true
+        battleBannerText = "1 turno sem ataques! Boneco de Palha EXPLODIU!"
+        cancelFlashTimer = 1.6f
+        pendingVictoryTransition = true
+        victoryDelayTimer = 1.65f
+        emitHudSnapshot()
+    }
 
     // Physical 3D ground drops (ejected from dissolving monsters & treasure chests)
     private val groundDrops = ArrayList<GroundDropEntity>()
@@ -1642,6 +1729,9 @@ class ForestRpgRenderer(
                 }
                 is GlCommand.SelectBattleTarget -> {
                     if (inBattlePhase() && battleEnemies.any { it.slotId == cmd.slotId && !it.isDefeated }) {
+                        if (selectedEnemySlotId != cmd.slotId) {
+                            audioEngine?.playUiSelect()
+                        }
                         selectedEnemySlotId = cmd.slotId
                         emitHudSnapshot()
                     }
@@ -1653,6 +1743,7 @@ class ForestRpgRenderer(
                             val idx = alive.indexOfFirst { it.slotId == selectedEnemySlotId }.coerceAtLeast(0)
                             val nextIdx = ((idx + cmd.delta) % alive.size + alive.size) % alive.size
                             selectedEnemySlotId = alive[nextIdx].slotId
+                            audioEngine?.playUiSelect()
                             emitHudSnapshot()
                         }
                     }
@@ -4256,8 +4347,22 @@ class ForestRpgRenderer(
         swordDrawnBlend = 0f
         heroActiveMove = HeroAnimMove.IDLE_OR_RUN
 
-        // Spawn 6 Lv. 99 Frogs (3 Agile + 3 Arcane-Resistant) roaming the open Test Room!
+        // Spawn the Straw Dummy Training Boss right in front of the party + 6 Lv. 99 Frogs!
         testRoomMonsters.clear()
+        val dummySpot = Vec3(0.0f, 0f, 3.2f)
+        testRoomMonsters.add(
+            MonsterEntity(
+                id = -499,
+                archetype = MonsterArchetype.STRAW_DUMMY,
+                pos = dummySpot,
+                yaw = 0f,
+                waypoints = listOf(dummySpot),
+                hp = 50000,
+                maxHp = 50000,
+                alive = true,
+                level = 99,
+            )
+        )
         val spots = listOf(
             Vec3(-6.2f, 0f, -2.5f) to MonsterArchetype.FROG_AGILE,
             Vec3(0.0f, 0f, -5.2f) to MonsterArchetype.FROG_MAGIC_RES,
@@ -4849,6 +4954,7 @@ class ForestRpgRenderer(
             MonsterArchetype.ABYSSAL_BAT -> listOf(0.68f, 0.24f, 0.56f, 20f)
             MonsterArchetype.FROG_AGILE -> listOf(0.28f, 0.86f, 0.44f, 18f)
             MonsterArchetype.FROG_MAGIC_RES -> listOf(0.46f, 0.36f, 0.96f, 22f)
+            MonsterArchetype.STRAW_DUMMY -> listOf(0.92f, 0.72f, 0.24f, 34f)
             MonsterArchetype.DRYAD_CORE,
             MonsterArchetype.DRYAD_LEFT_ARM,
             MonsterArchetype.DRYAD_RIGHT_ARM -> listOf(0.68f, 0.48f, 0.30f, 28f)
@@ -5084,6 +5190,15 @@ class ForestRpgRenderer(
         }
         for (m in activeList) {
             if (!m.alive) continue
+            if (m.archetype == MonsterArchetype.STRAW_DUMMY) {
+                // Stationary training boss — gentle idle sway only, never patrols or chases.
+                m.animPhase += dt * 1.4f
+                m.hitFlash = (m.hitFlash - dt * 4f).coerceAtLeast(0f)
+                m.alertLevel = 0f
+                m.isChasing = false
+                if (m.fleeCooldown > 0f) m.fleeCooldown = (m.fleeCooldown - dt).coerceAtLeast(0f)
+                continue
+            }
             val isAmbushSpawn = inCavern && (m.id in ambushSpawnIds)
             val isAmbushIdle = isAmbushSpawn && !m.isChasing && m.alertLevel < 0.45f
             m.animPhase += dt * (if (m.isChasing) 9.8f else if (m.isAlert) 7.2f else if (isAmbushIdle) 1.4f else 3.4f)
@@ -5322,13 +5437,17 @@ class ForestRpgRenderer(
         stats = stats.copy(isGuarding = false)
         input.clearTransient()
 
-        // Expand single roaming monster into a Grandia 2 HD-style group (or Lv.99 Frogs in Test Room!)
+        // Expand single roaming monster into a Grandia 2 HD-style group (or Straw Dummy / Lv.99 Frogs in Test Room!)
         battleArenaCenter = Vec3.ZERO
         isTestRoomBattle = (worldZone == WorldZone.TEST_ROOM)
-        val formation = if (isTestRoomBattle) {
-            BattleFormationGenerator.buildTestRoomFrogFormation()
-        } else {
-            BattleFormationGenerator.buildFormation(monster.archetype, battleEncounterCount++)
+        dummyAttackedThisRound = false
+        dummyIdleActionsCount = 0
+        dummyExploding = false
+        val isDummyEncounter = monster.archetype == MonsterArchetype.STRAW_DUMMY
+        val formation = when {
+            isDummyEncounter -> listOf(MonsterArchetype.STRAW_DUMMY)
+            isTestRoomBattle -> BattleFormationGenerator.buildTestRoomFrogFormation()
+            else -> BattleFormationGenerator.buildFormation(monster.archetype, battleEncounterCount++)
         }
         val labels = BattleFormationGenerator.buildDisplayLabels(formation)
         val enemyStarts = BattleFormationGenerator.initialEnemyPositions(formation.size)
@@ -5384,7 +5503,11 @@ class ForestRpgRenderer(
         val hpMult = if (isTestRoomBattle) 3.4f else BattleFormationGenerator.monsterHpMultiplier(monLv)
         formation.forEachIndexed { idx, archetype ->
             val isLeader = idx == 0
-            val scaledHp = (BattleFormationGenerator.scaleEnemyHp(archetype.baseHp, isLeader, groupSize) * hpMult).toInt().coerceAtLeast(32)
+            val scaledHp = if (archetype == MonsterArchetype.STRAW_DUMMY) {
+                50000
+            } else {
+                (BattleFormationGenerator.scaleEnemyHp(archetype.baseHp, isLeader, groupSize) * hpMult).toInt().coerceAtLeast(32)
+            }
             val startPos = enemyStarts[idx]
             val startYaw = yawFromDir(heroPos.x - startPos.x, heroPos.z - startPos.z)
             val battleEntity = MonsterEntity(
@@ -5400,10 +5523,14 @@ class ForestRpgRenderer(
                 defeatScale = 1f,
                 level = monLv,
             )
-            val initIp = when (initiative) {
-                InitiativeType.BACKSTAB_PLAYER -> (16f - idx * 4f).coerceAtLeast(4f)
-                InitiativeType.AMBUSH_ENEMY -> (74f - idx * 8f).coerceAtLeast(48f)
-                InitiativeType.NEUTRAL -> (42f - idx * 7f).coerceAtLeast(18f)
+            val initIp = if (archetype == MonsterArchetype.STRAW_DUMMY) {
+                46f
+            } else {
+                when (initiative) {
+                    InitiativeType.BACKSTAB_PLAYER -> (16f - idx * 4f).coerceAtLeast(4f)
+                    InitiativeType.AMBUSH_ENEMY -> (74f - idx * 8f).coerceAtLeast(48f)
+                    InitiativeType.NEUTRAL -> (42f - idx * 7f).coerceAtLeast(18f)
+                }
             }
             val slot = BattleEnemySlot(
                 slotId = idx,
@@ -5494,6 +5621,13 @@ class ForestRpgRenderer(
 
     private fun rollNextEnemyAction(slot: BattleEnemySlot) {
         val type = slot.entity.archetype
+        if (type == MonsterArchetype.STRAW_DUMMY) {
+            slot.queuedIsSkill = true
+            slot.queuedSkill = RpgCatalog.enemyFullHealSkill
+            slot.queuedActionLabel = "Cura Total"
+            slot.queuedActSpeed = slot.ipSpeed
+            return
+        }
         // Normal stage monsters mostly use fast dodgeable physical strikes (skills every 3rd turn);
         // Dryad boss parts alternate strictly between physical strikes AND magic/elemental skills!
         val useSkill = if (slot.isBossPart) (slot.turnToggle % 2 == 1) else (slot.turnToggle % 3 == 2)
@@ -5524,6 +5658,7 @@ class ForestRpgRenderer(
                 MonsterArchetype.ABYSSAL_BAT -> "Mergulho Abissal"
                 MonsterArchetype.FROG_AGILE -> "Salto Cortante"
                 MonsterArchetype.FROG_MAGIC_RES -> "Pulso Arcano"
+                MonsterArchetype.STRAW_DUMMY -> "Cura Total"
                 MonsterArchetype.DRYAD_CORE -> "Raízes Vorazes"
                 MonsterArchetype.DRYAD_LEFT_ARM -> "Garra Cortante"
                 MonsterArchetype.DRYAD_RIGHT_ARM -> "Esmagamento"
@@ -5871,13 +6006,18 @@ class ForestRpgRenderer(
         activeCommandActor = PartyActor.HERO
         battleFlow = BattleFlowState.RUNNING_IP
         val linaIntense = skill != null || action == BattleAction.CRITICAL
-        audioEngine?.playActorAttackVoice(PartyActor.LINA, intense = linaIntense)
+        if (skill?.resource != SkillResource.MP) {
+            audioEngine?.playActorAttackVoice(PartyActor.LINA, intense = linaIntense)
+        }
         when {
             skill?.id == "lina_1" -> audioEngine?.playSkillSfx("lina_1", null, 1)
             skill?.id == "lina_3" -> audioEngine?.playSkillSfx("lina_3", null, 1)
             skill?.id == "lina_4" -> audioEngine?.playSkillSfx("lina_4", null, 1)
             skill != null && skill.resource == SkillResource.MP -> audioEngine?.playCastStart(isSp = false, isHeal = skill.buffType == BuffType.HEAL)
             else -> audioEngine?.playActorWeaponSwing(PartyActor.LINA, heavy = linaIntense)
+        }
+        if (skill?.buffType != null) {
+            onPartyNonAttackActionAgainstDummy()
         }
         emitHudSnapshot()
     }
@@ -5960,12 +6100,13 @@ class ForestRpgRenderer(
 
     private fun applyLinaHitToEnemy(foe: BattleEnemySlot, dmg: Int, canCancel: Boolean, waitDelay: Float) {
         if (foe.isDefeated) return
+        val isDummy = foe.entity.archetype == MonsterArchetype.STRAW_DUMMY
         val safeDmg = dmg.coerceAtLeast(10)
         foe.entity.hp = (foe.entity.hp - safeDmg).coerceAtLeast(0)
         foe.entity.hitFlash = 1.0f
         foe.hurtTimer = max(foe.hurtTimer, 0.38f)
         foe.hurtMaxTimer = max(foe.hurtMaxTimer, 0.38f)
-        if (canCancel && foe.isChargingAct) {
+        if (!isDummy && canCancel && foe.isChargingAct) {
             foe.ip = 10f
             foe.queuedSkill = null
             foe.queuedIsSkill = false
@@ -5973,10 +6114,12 @@ class ForestRpgRenderer(
             cancelFlashTimer = 1.35f
             battleBannerText = "Lina: CANCEL! em ${foe.displayName}!"
             audioEngine?.playCancelHit()
-        } else if (waitDelay > 0f) {
+        } else if (!isDummy && waitDelay > 0f) {
             foe.ip = (foe.ip - waitDelay).coerceAtLeast(0f)
         }
-        if (foe.entity.hp <= 0) {
+        if (isDummy) {
+            onDummyDamagedByParty(foe)
+        } else if (foe.entity.hp <= 0) {
             foe.deathTimer = 0.78f
             foe.entity.alive = false
             audioEngine?.playMonsterDie(foe.entity.archetype, isBoss = foe.isBossCore)
@@ -7042,12 +7185,17 @@ class ForestRpgRenderer(
         if (sid == "rafah_4") {
             audioEngine?.playRafahHowl()
         } else {
-            audioEngine?.playActorAttackVoice(PartyActor.RAFAH, intense = rafahIntense)
+            if (skill?.resource != SkillResource.MP) {
+                audioEngine?.playActorAttackVoice(PartyActor.RAFAH, intense = rafahIntense)
+            }
             when {
                 sid == "rafah_2" || sid == "rafah_5" -> audioEngine?.playRafahClaw()
                 skill != null && skill.resource == SkillResource.MP -> audioEngine?.playCastStart(isSp = false, isHeal = skill.buffType == BuffType.HEAL)
                 else -> audioEngine?.playActorWeaponSwing(PartyActor.RAFAH, heavy = rafahIntense)
             }
+        }
+        if (skill?.buffType != null) {
+            onPartyNonAttackActionAgainstDummy()
         }
         emitHudSnapshot()
     }
@@ -7082,12 +7230,13 @@ class ForestRpgRenderer(
 
     private fun applyRafahHitToEnemy(foe: BattleEnemySlot, dmg: Int, canCancel: Boolean, waitDelay: Float) {
         if (foe.isDefeated) return
+        val isDummy = foe.entity.archetype == MonsterArchetype.STRAW_DUMMY
         val safeDmg = dmg.coerceAtLeast(10)
         foe.entity.hp = (foe.entity.hp - safeDmg).coerceAtLeast(0)
         foe.entity.hitFlash = 1.0f
         foe.hurtTimer = max(foe.hurtTimer, 0.40f)
         foe.hurtMaxTimer = max(foe.hurtMaxTimer, 0.40f)
-        if (canCancel && foe.isChargingAct) {
+        if (!isDummy && canCancel && foe.isChargingAct) {
             foe.ip = 10f
             foe.queuedSkill = null
             foe.queuedIsSkill = false
@@ -7095,10 +7244,12 @@ class ForestRpgRenderer(
             cancelFlashTimer = 1.35f
             battleBannerText = "Rafah: CANCEL! em ${foe.displayName}!"
             audioEngine?.playCancelHit()
-        } else if (waitDelay > 0f) {
+        } else if (!isDummy && waitDelay > 0f) {
             foe.ip = (foe.ip - waitDelay).coerceAtLeast(0f)
         }
-        if (foe.entity.hp <= 0) {
+        if (isDummy) {
+            onDummyDamagedByParty(foe)
+        } else if (foe.entity.hp <= 0) {
             foe.deathTimer = 0.78f
             foe.entity.alive = false
             audioEngine?.playMonsterDie(foe.entity.archetype, isBoss = foe.isBossCore)
@@ -7593,6 +7744,7 @@ class ForestRpgRenderer(
                     audioEngine?.playGuard()
                     activeCommandActor = PartyActor.HERO
                     battleFlow = BattleFlowState.RUNNING_IP
+                    onPartyNonAttackActionAgainstDummy()
                     emitHudSnapshot()
                 }
                 BattleAction.SPECIAL -> {
@@ -7622,6 +7774,7 @@ class ForestRpgRenderer(
                     audioEngine?.playGuard()
                     activeCommandActor = PartyActor.HERO
                     battleFlow = BattleFlowState.RUNNING_IP
+                    onPartyNonAttackActionAgainstDummy()
                     emitHudSnapshot()
                 }
                 BattleAction.SPECIAL -> {
@@ -7987,7 +8140,21 @@ class ForestRpgRenderer(
         for (slot in battleEnemies) {
             if (slot.isDefeated || slot.slotId == excludeSlotId) continue
             if (slot.isBusyWithNormalAction) continue
-            if (slot.stunTurns > 0) {
+            if (slot.entity.archetype == MonsterArchetype.STRAW_DUMMY) {
+                // Straw Dummy ignores incapacitation/stun so Cura Total can ALWAYS fire!
+                if (slot.stunTurns > 0) {
+                    slot.stunTurns = 0
+                    slot.stunTimer = 0f
+                }
+                if (slot.ipStallTimer > 0f) slot.ipStallTimer = 0f
+                if (slot.actMode == ActorActMode.MISS_STUN) {
+                    slot.actMode = ActorActMode.NONE
+                    slot.missStunIndicator = false
+                }
+                if (slot.ip < IP_ACT_POINT) {
+                    slot.ip = (slot.ip + slot.ipSpeed * dt).coerceAtMost(IP_ACT_POINT)
+                }
+            } else if (slot.stunTurns > 0) {
                 // Enemy is stunned (e.g., Lina's dropkick finisher) — freeze IP & lose 1 turn cleanly!
                 slot.stunTimer = (slot.stunTimer - dt).coerceAtLeast(0f)
                 if (slot.stunTimer <= 0f) {
@@ -9160,9 +9327,19 @@ class ForestRpgRenderer(
                 // Freeze battlefield ONLY for MP spells or boss-part cinematic executions!
                 if (heroActMode == ActorActMode.NONE) {
                     val readyFreezeEnemy = living
-                        .filter { !it.isBusyWithNormalAction && (it.queuedIsSkill || it.isBossPart) && it.ip >= IP_ACT_POINT }
+                        .filter {
+                            val isDummy = it.entity.archetype == MonsterArchetype.STRAW_DUMMY
+                            (isDummy || !it.isBusyWithNormalAction) && (it.queuedIsSkill || it.isBossPart || isDummy) && it.ip >= IP_ACT_POINT
+                        }
                         .maxByOrNull { it.ip }
                     if (readyFreezeEnemy != null) {
+                        if (readyFreezeEnemy.entity.archetype == MonsterArchetype.STRAW_DUMMY) {
+                            readyFreezeEnemy.actMode = ActorActMode.NONE
+                            readyFreezeEnemy.missStunIndicator = false
+                            readyFreezeEnemy.queuedIsSkill = true
+                            readyFreezeEnemy.queuedSkill = RpgCatalog.enemyFullHealSkill
+                            readyFreezeEnemy.queuedActionLabel = "Cura Total"
+                        }
                         readyFreezeEnemy.ip = IP_ACT_POINT
                         actingEnemySlotId = readyFreezeEnemy.slotId
                         heroActPhaseHits = 0
@@ -9412,7 +9589,6 @@ class ForestRpgRenderer(
             actorSubState = ActorMoveSubState.STRIKE
             battleTimer = strikeDurationFor(action, skill)
             arenaPhaseHint = skill?.name ?: "Magia Elemental!"
-            audioEngine?.playActorAttackVoice(PartyActor.HERO, intense = (skill?.grade ?: 1) >= 2)
         } else if (isMelee) {
             actorSubState = ActorMoveSubState.RUN_TO_TARGET
             battleTimer = 2.4f // Safety timeout while sprinting across arena
@@ -10017,6 +10193,7 @@ class ForestRpgRenderer(
     }
 
     private fun finishHeroTurn(action: BattleAction) {
+        val wasNonAttack = action == BattleAction.GUARD || action == BattleAction.POTION || heroQueuedSkill?.buffType != null
         if (heroAtkBuffTurns > 0 && heroQueuedSkill?.buffType != BuffType.ATK_UP) heroAtkBuffTurns--
         if (heroDefBuffTurns > 0 && heroQueuedSkill?.buffType != BuffType.DEF_UP) heroDefBuffTurns--
         if (heroSpdBuffTurns > 0 && heroQueuedSkill?.buffType != BuffType.SPD_UP) heroSpdBuffTurns--
@@ -10029,6 +10206,9 @@ class ForestRpgRenderer(
         battleTurnCount++
         battleFlow = BattleFlowState.RUNNING_IP
         battleBannerText = "Barra IP ativa"
+        if (wasNonAttack) {
+            onPartyNonAttackActionAgainstDummy()
+        }
         emitHudSnapshot()
     }
 
@@ -10054,16 +10234,17 @@ class ForestRpgRenderer(
                     MonsterArchetype.ABYSSAL_BAT -> 7.0f
                     MonsterArchetype.FROG_AGILE -> 7.2f
                     MonsterArchetype.FROG_MAGIC_RES -> 5.0f
+                    MonsterArchetype.STRAW_DUMMY,
                     MonsterArchetype.DRYAD_CORE,
                     MonsterArchetype.DRYAD_LEFT_ARM,
                     MonsterArchetype.DRYAD_RIGHT_ARM,
                     -> 0f
                 }
-                val arrived = steerMonsterToward(slot, heroPos, speed = runSpeed, arriveDist = standOff, dt = dt)
+                val arrived = if (enemy.archetype == MonsterArchetype.STRAW_DUMMY) true else steerMonsterToward(slot, heroPos, speed = runSpeed, arriveDist = standOff, dt = dt)
                 if (arrived || battleTimer <= 0f) {
                     val toH = Vec3(heroPos.x - enemy.pos.x, 0f, heroPos.z - enemy.pos.z)
                     val d = toH.length()
-                    if (d > standOff + 0.45f) {
+                    if (enemy.archetype != MonsterArchetype.STRAW_DUMMY && d > standOff + 0.45f) {
                         val leapPos = heroPos - toH.normalized() * standOff
                         enemy.pos = BattleFormationGenerator.clampToBattleArena(leapPos, enemy.archetype.hitRadius)
                         spawnDust(enemy.pos + Vec3(0f, 0.1f, 0f), 6, 0.55f, 0.48f, 0.38f)
@@ -10080,6 +10261,7 @@ class ForestRpgRenderer(
                         MonsterArchetype.ABYSSAL_BAT -> 0.68f
                         MonsterArchetype.FROG_AGILE -> 0.62f
                         MonsterArchetype.FROG_MAGIC_RES -> 0.86f
+                        MonsterArchetype.STRAW_DUMMY -> 1.1f
                         MonsterArchetype.DRYAD_CORE -> 0.95f
                         MonsterArchetype.DRYAD_LEFT_ARM -> 0.78f
                         MonsterArchetype.DRYAD_RIGHT_ARM -> 0.82f
@@ -10129,19 +10311,25 @@ class ForestRpgRenderer(
                                     battleBannerText = "${slot.displayName} acelerou com Passo de Vento!"
                                 }
                                 BuffType.HEAL -> {
-                                    val heal = (enemy.maxHp * 0.22f).toInt().coerceAtLeast(22)
-                                    enemy.hp = (enemy.hp + heal).coerceAtMost(enemy.maxHp)
-                                    battleLastDamageText = "+$heal"
-                                    battleLastDamageToEnemy = true
-                                    battleCancelFlashText = "CURA!"
-                                    battleBannerText = "${slot.displayName} recuperou $heal PV!"
+                                    if (castSkill.id == "enemy_full_heal" || enemy.archetype == MonsterArchetype.STRAW_DUMMY) {
+                                        triggerStrawDummyFullHeal(slot)
+                                    } else {
+                                        val heal = (enemy.maxHp * 0.22f).toInt().coerceAtLeast(22)
+                                        enemy.hp = (enemy.hp + heal).coerceAtMost(enemy.maxHp)
+                                        battleLastDamageText = "+$heal"
+                                        battleLastDamageToEnemy = true
+                                        battleCancelFlashText = "CURA!"
+                                        battleBannerText = "${slot.displayName} recuperou $heal PV!"
+                                    }
                                 }
                             }
-                            cancelFlashTimer = 1.15f
-                            triggerImpactWave(enemy.pos, col.first, col.second, col.third)
-                            spawnBurst(enemy.pos + Vec3(0f, 1.35f, 0f), 24, col.first, col.second, col.third)
-                            audioEngine?.playBuff()
-                            emitHudSnapshot()
+                            if (castSkill.id != "enemy_full_heal" && enemy.archetype != MonsterArchetype.STRAW_DUMMY) {
+                                cancelFlashTimer = 1.15f
+                                triggerImpactWave(enemy.pos, col.first, col.second, col.third)
+                                spawnBurst(enemy.pos + Vec3(0f, 1.35f, 0f), 24, col.first, col.second, col.third)
+                                audioEngine?.playBuff()
+                                emitHudSnapshot()
+                            }
                         } else {
                             val ambushMult = if (slot.firstAmbushBonus) 1.2f else 1.0f
                             val atkBuffMult = if (slot.atkBuffTurns > 0) 1.35f else 1.0f
@@ -10242,7 +10430,7 @@ class ForestRpgRenderer(
                     if (slot.atkBuffTurns > 0 && castSkill?.buffType != BuffType.ATK_UP) slot.atkBuffTurns--
                     if (slot.defBuffTurns > 0 && castSkill?.buffType != BuffType.DEF_UP) slot.defBuffTurns--
                     if (slot.spdBuffTurns > 0 && castSkill?.buffType != BuffType.SPD_UP) slot.spdBuffTurns--
-                    if (slot.isBossPart) {
+                    if (slot.isBossPart || enemy.archetype == MonsterArchetype.STRAW_DUMMY) {
                         heroActPhaseHits = 0
                         slot.ip = 10f
                         rollNextEnemyAction(slot)
@@ -10512,9 +10700,10 @@ class ForestRpgRenderer(
         isSplash: Boolean = false,
     ) {
         val enemy = slot.entity
+        val isDummyTarget = enemy.archetype == MonsterArchetype.STRAW_DUMMY
         val backMult = if (heroFirstBackstabBonus) 1.40f else 1.0f
         val wasInActZone = slot.ip >= IP_COM_POINT
-        val didCancel = isCancelCapable && wasInActZone
+        val didCancel = !isDummyTarget && isCancelCapable && wasInActZone
         val cancelBonus = if (didCancel) 1.25f else 1.0f
         val (elemMult, elemRel) = RpgCatalog.elementalMultiplier(attackElements, RpgCatalog.monsterElementOf(enemy.archetype))
         val heroAtkMult = if (heroAtkBuffTurns > 0) 1.35f else 1.0f
@@ -10593,8 +10782,10 @@ class ForestRpgRenderer(
         val wasAlive = enemy.hp > 0
         enemy.hp = (enemy.hp - dmg).coerceAtLeast(0)
 
-        // Start procedural death collapse immediately when an enemy drops!
-        if (wasAlive && enemy.hp <= 0) {
+        // Start procedural death collapse immediately when an enemy drops (or full-heal the Straw Dummy)!
+        if (enemy.archetype == MonsterArchetype.STRAW_DUMMY) {
+            onDummyDamagedByParty(slot)
+        } else if (wasAlive && enemy.hp <= 0) {
             if (slot.isBossCore) {
                 // Destroying the Dryad's middle trunk immediately destroys ALL other parts + explodes wood pieces!
                 spawnWoodExplosion(dryadStandPos, 42)
@@ -10700,7 +10891,9 @@ class ForestRpgRenderer(
                 primaryWeak = primaryWeak || (pending.elemRel == 1)
             }
 
-            if (wasAlive && enemy.hp <= 0) {
+            if (enemy.archetype == MonsterArchetype.STRAW_DUMMY) {
+                onDummyDamagedByParty(slot)
+            } else if (wasAlive && enemy.hp <= 0) {
                 if (slot.isBossCore) {
                     coreDied = true
                     spawnWoodExplosion(dryadStandPos, 42)
@@ -10883,6 +11076,7 @@ class ForestRpgRenderer(
                 MonsterArchetype.ABYSSAL_BAT -> 30
                 MonsterArchetype.FROG_AGILE -> 40
                 MonsterArchetype.FROG_MAGIC_RES -> 46
+                MonsterArchetype.STRAW_DUMMY -> 0
                 MonsterArchetype.DRYAD_CORE -> 110
                 MonsterArchetype.DRYAD_LEFT_ARM, MonsterArchetype.DRYAD_RIGHT_ARM -> 0
             }
@@ -10896,6 +11090,7 @@ class ForestRpgRenderer(
                 MonsterArchetype.ABYSSAL_BAT -> 48
                 MonsterArchetype.FROG_AGILE -> 55
                 MonsterArchetype.FROG_MAGIC_RES -> 65
+                MonsterArchetype.STRAW_DUMMY -> 0
                 MonsterArchetype.DRYAD_CORE -> 180
                 MonsterArchetype.DRYAD_LEFT_ARM, MonsterArchetype.DRYAD_RIGHT_ARM -> 0
             }
@@ -14394,7 +14589,8 @@ class ForestRpgRenderer(
                     MonsterArchetype.STALKER, MonsterArchetype.SPECTRAL_WOLF -> abs(sin(m.animPhase * 1.15f)) * 0.09f + 0.03f
                     MonsterArchetype.DRYAD_CORE,
                     MonsterArchetype.DRYAD_LEFT_ARM,
-                    MonsterArchetype.DRYAD_RIGHT_ARM -> 0f
+                    MonsterArchetype.DRYAD_RIGHT_ARM,
+                    MonsterArchetype.STRAW_DUMMY -> 0f
                 }
                 val isBat = m.archetype == MonsterArchetype.ABYSSAL_BAT
                 val isCrawler = m.archetype == MonsterArchetype.CAVE_CRAWLER
@@ -14708,6 +14904,17 @@ class ForestRpgRenderer(
                 meshes.rightBackLimb?.let { drawChildXY(it, 0.36f, MonsterBuilder.FROG_HIP_Y, -0.22f, rbPitch, 0f) }
                 meshes.accent?.let {
                     Matrix.translateM(tempMat, 0, modelMatrix, 0, 0f, 0.92f, 0f)
+                    Matrix.rotateM(tempMat, 0, haloAngle, 0f, 1f, 0f)
+                    uploadLitMatrix(tempMat)
+                    it.draw()
+                }
+            }
+            MonsterArchetype.STRAW_DUMMY -> {
+                drawChildXY(meshes.head, 0f, 1.92f, 0f, headPitch, headYaw)
+                drawChildXY(meshes.leftLimb, -0.66f, 1.62f, 0f, lPitch, lYaw)
+                drawChildXY(meshes.rightLimb, 0.66f, 1.62f, 0f, rPitch, rYaw)
+                meshes.accent?.let {
+                    Matrix.translateM(tempMat, 0, modelMatrix, 0, 0f, 2.86f, 0f)
                     Matrix.rotateM(tempMat, 0, haloAngle, 0f, 1f, 0f)
                     uploadLitMatrix(tempMat)
                     it.draw()
@@ -15485,6 +15692,7 @@ class ForestRpgRenderer(
             MonsterArchetype.CAVE_CRAWLER -> Triple(0f, 0.62f, 0.48f)
             MonsterArchetype.ABYSSAL_BAT -> Triple(0f, 1.02f, 0.08f)
             MonsterArchetype.FROG_AGILE, MonsterArchetype.FROG_MAGIC_RES -> Triple(0f, 0.56f, 0.24f)
+            MonsterArchetype.STRAW_DUMMY -> Triple(0f, 1.92f, 0f)
             MonsterArchetype.WRAITH -> Triple(0f, 1.80f, 0f)
             else -> Triple(0f, 1.15f, 0.50f)
         }
@@ -16666,7 +16874,7 @@ class ForestRpgRenderer(
         MonsterArchetype.CAVE_CRAWLER -> RpgCatalog.DROP_GLACIAL_CLAW_ID
         MonsterArchetype.STONE_GOLEM -> RpgCatalog.DROP_ASH_PLATE_ID
         MonsterArchetype.ABYSSAL_BAT -> RpgCatalog.DROP_SPECTRAL_SHARD_ID
-        MonsterArchetype.FROG_AGILE, MonsterArchetype.FROG_MAGIC_RES -> null
+        MonsterArchetype.FROG_AGILE, MonsterArchetype.FROG_MAGIC_RES, MonsterArchetype.STRAW_DUMMY -> null
         MonsterArchetype.DRYAD_CORE -> RpgCatalog.DROP_DRYAD_HEART_ID
         MonsterArchetype.DRYAD_LEFT_ARM, MonsterArchetype.DRYAD_RIGHT_ARM -> null
     }
@@ -16679,7 +16887,7 @@ class ForestRpgRenderer(
         MonsterArchetype.CAVE_CRAWLER -> DropKind.GLACIAL_CLAW
         MonsterArchetype.STONE_GOLEM -> DropKind.ASH_PLATE
         MonsterArchetype.ABYSSAL_BAT -> DropKind.SPECTRAL_SHARD
-        MonsterArchetype.FROG_AGILE, MonsterArchetype.FROG_MAGIC_RES -> null
+        MonsterArchetype.FROG_AGILE, MonsterArchetype.FROG_MAGIC_RES, MonsterArchetype.STRAW_DUMMY -> null
         MonsterArchetype.DRYAD_CORE -> DropKind.HEART
         MonsterArchetype.DRYAD_LEFT_ARM, MonsterArchetype.DRYAD_RIGHT_ARM -> null
     }

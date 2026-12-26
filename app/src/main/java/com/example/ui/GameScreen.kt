@@ -281,6 +281,7 @@ fun GameScreen(
                 onStartStory = viewModel::startStory,
                 onOpenSaves = viewModel::openLoadPicker,
                 onOpenOptions = viewModel::openOptions,
+                onPlaySelect = viewModel::playUiSelect,
             )
             GamePhase.EXPLORE -> ExploreHudOverlay(
                 hud = hud,
@@ -336,6 +337,7 @@ fun GameScreen(
                         onCycleTarget = viewModel::cycleBattleTarget,
                         onToggleAuto = viewModel::toggleAutoBattle,
                         onPause = viewModel::togglePause,
+                        onPlaySelect = viewModel::playUiSelect,
                     )
                 }
             }
@@ -352,6 +354,7 @@ fun GameScreen(
                 onEquipGear = viewModel::equipGear,
                 onOpenSaveSlots = viewModel::openSavePicker,
                 onOpenOptions = viewModel::openOptions,
+                onPlaySelect = viewModel::playUiSelect,
             )
             GamePhase.VICTORY -> EndOverlay(
                 victory = true,
@@ -1465,6 +1468,7 @@ private fun GrandiaBattleOverlay(
     onCycleTarget: (Int) -> Unit = {},
     onToggleAuto: () -> Unit,
     onPause: () -> Unit,
+    onPlaySelect: () -> Unit = {},
 ) {
     val battle = hud.battle ?: return
     val showCommands = battle.flowState == BattleFlowState.PLAYER_COMMAND && !hud.autoBattleEnabled
@@ -1537,14 +1541,17 @@ private fun GrandiaBattleOverlay(
     fun pickRingOption(option: BattleCarouselOption) {
         when (option) {
             BattleCarouselOption.ATTACK -> {
+                onPlaySelect()
                 pendingCmd = PendingBattleCmd.Basic(BattleAction.COMBO, "Atacar")
                 cmdStep = BattleCmdStep.SELECT_TARGET
             }
             BattleCarouselOption.CRITICAL -> {
+                onPlaySelect()
                 pendingCmd = PendingBattleCmd.Basic(BattleAction.CRITICAL, "Crítico")
                 cmdStep = BattleCmdStep.SELECT_TARGET
             }
             BattleCarouselOption.SKILLS -> {
+                onPlaySelect()
                 focusedSkillIdx = 0
                 cmdStep = BattleCmdStep.SKILLS
             }
@@ -1591,6 +1598,7 @@ private fun GrandiaBattleOverlay(
         ringIndex = ((ringIndex + dir * halfTurn) % ringCount + ringCount) % ringCount
         ringFlipDir = if (dir >= 0) 1 else -1
         ringFlipSeq++
+        onPlaySelect()
     }
 
     LaunchedEffect(
@@ -1621,8 +1629,14 @@ private fun GrandiaBattleOverlay(
                     }
                     when (cmdStep) {
                         BattleCmdStep.RING -> when (ev) {
-                            GamepadNavEvent.UP -> ringIndex = (ringIndex + ringCount - 1) % ringCount
-                            GamepadNavEvent.DOWN -> ringIndex = (ringIndex + 1) % ringCount
+                            GamepadNavEvent.UP -> {
+                                ringIndex = (ringIndex + ringCount - 1) % ringCount
+                                onPlaySelect()
+                            }
+                            GamepadNavEvent.DOWN -> {
+                                ringIndex = (ringIndex + 1) % ringCount
+                                onPlaySelect()
+                            }
                             GamepadNavEvent.LEFT -> rotateRingQueue(-1)
                             GamepadNavEvent.RIGHT -> rotateRingQueue(1)
                             GamepadNavEvent.CONFIRM -> pickRingOption(BattleCarouselOption.entries[ringIndex])
@@ -1634,20 +1648,27 @@ private fun GrandiaBattleOverlay(
                         BattleCmdStep.SKILLS -> when (ev) {
                             GamepadNavEvent.UP -> if (tabSkills.isNotEmpty()) {
                                 focusedSkillIdx = (focusedSkillIdx + tabSkills.size - 1) % tabSkills.size
+                                onPlaySelect()
                             }
                             GamepadNavEvent.DOWN -> if (tabSkills.isNotEmpty()) {
                                 focusedSkillIdx = (focusedSkillIdx + 1) % tabSkills.size
+                                onPlaySelect()
                             }
                             GamepadNavEvent.TAB_PREV, GamepadNavEvent.LEFT -> {
                                 activeSkillTab = BattleSkillTab.entries[(activeSkillTab.ordinal + tabCount - 1) % tabCount]
                                 focusedSkillIdx = 0
+                                onPlaySelect()
                             }
                             GamepadNavEvent.TAB_NEXT, GamepadNavEvent.RIGHT -> {
                                 activeSkillTab = BattleSkillTab.entries[(activeSkillTab.ordinal + 1) % tabCount]
                                 focusedSkillIdx = 0
+                                onPlaySelect()
                             }
                             GamepadNavEvent.CONFIRM -> tabSkills.getOrNull(focusedSkillIdx)?.let(::pickSkill)
-                            GamepadNavEvent.BACK -> cmdStep = BattleCmdStep.RING
+                            GamepadNavEvent.BACK -> {
+                                onPlaySelect()
+                                cmdStep = BattleCmdStep.RING
+                            }
                             else -> Unit
                         }
                         BattleCmdStep.SELECT_TARGET -> when (ev) {
@@ -1659,6 +1680,7 @@ private fun GrandiaBattleOverlay(
                             }
                             GamepadNavEvent.CONFIRM -> pendingCmd?.let(::executePending)
                             GamepadNavEvent.BACK -> {
+                                onPlaySelect()
                                 cmdStep = if (pendingCmd is PendingBattleCmd.Skill) BattleCmdStep.SKILLS else BattleCmdStep.RING
                                 pendingCmd = null
                             }
@@ -1853,11 +1875,15 @@ private fun GrandiaBattleOverlay(
                             activeTab = activeSkillTab,
                             focusedSkillIdx = if (showGamepadHints) focusedSkillIdx else -1,
                             onChangeTab = {
+                                if (activeSkillTab != it) onPlaySelect()
                                 activeSkillTab = it
                                 focusedSkillIdx = 0
                             },
                             onPickSkill = ::pickSkill,
-                            onBack = { cmdStep = BattleCmdStep.RING },
+                            onBack = {
+                                onPlaySelect()
+                                cmdStep = BattleCmdStep.RING
+                            },
                             isLinaTurn = isLinaTurn,
                             linaStats = linaStats,
                             isRafahTurn = isRafahTurn,
@@ -1929,7 +1955,10 @@ private fun GrandiaBattleOverlay(
                                 queueFlipSeq = ringFlipSeq,
                                 queueFlipDir = ringFlipDir,
                                 onRotateQueue = rotateRingQueue,
-                                onChangeIndex = { ringIndex = it },
+                                onChangeIndex = {
+                                    if (ringIndex != it) onPlaySelect()
+                                    ringIndex = it
+                                },
                                 onConfirm = ::pickRingOption,
                                 ringScale = ringScale,
                             )
@@ -1960,7 +1989,10 @@ private fun GrandiaBattleOverlay(
                         queueFlipSeq = ringFlipSeq,
                         queueFlipDir = ringFlipDir,
                         onRotateQueue = rotateRingQueue,
-                        onChangeIndex = { ringIndex = it },
+                        onChangeIndex = {
+                            if (ringIndex != it) onPlaySelect()
+                            ringIndex = it
+                        },
                         onConfirm = ::pickRingOption,
                         ringScale = ringScale,
                     )
@@ -1981,11 +2013,15 @@ private fun GrandiaBattleOverlay(
                         activeTab = activeSkillTab,
                         focusedSkillIdx = if (showGamepadHints) focusedSkillIdx else -1,
                         onChangeTab = {
+                            if (activeSkillTab != it) onPlaySelect()
                             activeSkillTab = it
                             focusedSkillIdx = 0
                         },
                         onPickSkill = ::pickSkill,
-                        onBack = { cmdStep = BattleCmdStep.RING },
+                        onBack = {
+                            onPlaySelect()
+                            cmdStep = BattleCmdStep.RING
+                        },
                         isLinaTurn = isLinaTurn,
                         linaStats = linaStats,
                         isRafahTurn = isRafahTurn,
