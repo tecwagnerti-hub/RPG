@@ -72,6 +72,7 @@ import com.example.game.world.BattleAction
 import com.example.game.world.BattleEnemyHudInfo
 import com.example.game.world.BattleEnemySlot
 import com.example.game.world.BattleFlowState
+import com.example.game.world.AutoBattleMode
 import com.example.game.world.BattleFormationGenerator
 import com.example.game.world.BattleHudInfo
 import com.example.game.world.BattleTransitionPhase
@@ -416,7 +417,9 @@ class ForestRpgRenderer(
     private var pendingVictoryTransition = false
     private var pendingFleeTransition = false
     private var victoryDelayTimer = 0f
-    private var autoBattleEnabled = false
+    private var autoBattleMode = AutoBattleMode.OFF
+    private val autoBattleEnabled: Boolean
+        get() = autoBattleMode != AutoBattleMode.OFF
     private var debugMonsterLevel = 1
     private var debugInfiniteMpSp = false
     private var autoAiDelayTimer = 0f
@@ -1594,10 +1597,18 @@ class ForestRpgRenderer(
                     emitHudSnapshot()
                 }
                 is GlCommand.ToggleAutoBattle -> {
-                    autoBattleEnabled = !autoBattleEnabled
+                    autoBattleMode = when (autoBattleMode) {
+                        AutoBattleMode.OFF -> AutoBattleMode.ATTACK
+                        AutoBattleMode.ATTACK -> AutoBattleMode.MAGIC
+                        AutoBattleMode.MAGIC -> AutoBattleMode.OFF
+                    }
                     autoAiDelayTimer = 0.25f
                     if (inBattlePhase()) {
-                        battleBannerText = if (autoBattleEnabled) "Batalha Automática: ATIVA" else "Batalha Automática: DESLIGADA"
+                        battleBannerText = when (autoBattleMode) {
+                            AutoBattleMode.OFF -> "Batalha Automática: DESLIGADA"
+                            AutoBattleMode.ATTACK -> "Auto-Batalha: MODO ATAQUE (Normal/Crítico + Poções)"
+                            AutoBattleMode.MAGIC -> "Auto-Batalha: MODO MAGIA (Cura, Buffs, SP/MP e Cancel!)"
+                        }
                     }
                     emitHudSnapshot()
                 }
@@ -5104,17 +5115,18 @@ class ForestRpgRenderer(
             val dist = diff.length()
             val dirToPlayer = if (dist > 0.001f) diff * (1f / dist) else Vec3(0f, 0f, 1f)
             val hasLos = inTestRoom || if (inCavern) cavernMap.hasLineOfSight(m.pos, heroPos) else labyrinth.hasLineOfSight(m.pos, heroPos)
+            val frontDot = dirFromYaw(m.yaw).dot(dirToPlayer)
             val canSee = m.fleeCooldown <= 0f && hasLos && (
-                (isAmbushIdle && dist <= 7.0f) ||
-                    (dirFromYaw(m.yaw).dot(dirToPlayer) >= -0.35f && dist <= m.archetype.visionRange * 1.08f) ||
-                    dist <= 3.1f // close proximity awareness (Grandia bump sense)
+                (isAmbushIdle && ((frontDot >= -0.15f && dist <= 6.2f) || (frontDot >= 0.0f && dist <= 2.4f))) ||
+                    (frontDot >= 0.25f && dist <= m.archetype.visionRange * 1.02f) ||
+                    (frontDot >= -0.10f && dist <= 2.15f)
                 )
             val origin = m.alertOriginPos ?: m.waypoints.firstOrNull() ?: m.pos
             val leashDist = FieldChaseRules.leashDistanceFor(isAmbushSpawn)
             val distFromOrigin = hypot((m.pos.x - origin.x).toDouble(), (m.pos.z - origin.z).toDouble()).toFloat()
 
             if (!m.isChasing && canSee && (!m.returningHome || distFromOrigin < leashDist * 0.72f)) {
-                // Grandia-style alert detection: little hop, angry red tint, overhead '!' pop, faster chase!
+                // Grandia-style alert detection: little hop, angry red tint, overhead '!' pop, chase!
                 m.isChasing = true
                 m.returningHome = false
                 m.alertLevel = 1f
@@ -5138,7 +5150,9 @@ class ForestRpgRenderer(
             }
 
             if (m.isChasing && m.fleeCooldown <= 0f) {
-                m.yaw = lerpAngle(m.yaw, yawFromDir(dirToPlayer.x, dirToPlayer.z), 1f - exp(-11.0f * dt))
+                if (m.alertFreezeTimer <= 0f) {
+                    m.yaw = lerpAngle(m.yaw, yawFromDir(dirToPlayer.x, dirToPlayer.z), 1f - exp(-5.2f * dt))
+                }
                 if (FieldChaseRules.shouldBreakChase(distFromOrigin, leashDist, hasLos, dist, m.archetype.visionRange, m.chaseStuckTimer)) {
                     // Hit territory leash limit or lost hero — give up with '?' and return home!
                     m.isChasing = false
@@ -5197,7 +5211,8 @@ class ForestRpgRenderer(
 
     private fun computeEngagementInitiative(m: MonsterEntity): InitiativeType {
         val toPlayer = (heroPos - m.pos).normalized()
-        if (!m.isAlert && dirFromYaw(m.yaw).dot(toPlayer) < -0.30f) return InitiativeType.BACKSTAB_PLAYER
+        val fromBehind = dirFromYaw(m.yaw).dot(toPlayer) < -0.20f
+        if ((!m.isChasing || m.alertFreezeTimer > 0f) && fromBehind) return InitiativeType.BACKSTAB_PLAYER
         val toMonster = (m.pos - heroPos).normalized()
         if (dirFromYaw(heroYaw).dot(toMonster) < -0.25f) return InitiativeType.AMBUSH_ENEMY
         return InitiativeType.NEUTRAL
@@ -7406,15 +7421,15 @@ class ForestRpgRenderer(
                             rafahAfterimages.add(RafahAfterimage(rafahPos, yDeg, 0.12f, 0.98f, 0.62f, 0.44f, 0.44f))
                         }
                     }
-                    if (rafahAttackHitsDone == 0 && p >= 0.68f) {
+                    if (rafahAttackHitsDone == 0 && p >= 0.70f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = 90f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.15f
+                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.15f
                         rafahEmeraldPillarTimer = 1.45f
                         rafahEmeraldPillarPos = target?.entity?.pos ?: Vec3.ZERO
                         resolveRafahAttackImpact(0.62f, isClaw = false)
-                    } else if (rafahAttackHitsDone == 1 && p >= 0.84f) {
+                    } else if (rafahAttackHitsDone == 1 && p >= 0.85f) {
                         rafahAttackHitsDone = 2
-                        rafahAxeSmearTiltX = -8f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.4f
+                        rafahAxeSmearTiltX = 8f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.4f
                         resolveRafahAttackImpact(0.50f, isClaw = false)
                     } else if (rafahAttackHitsDone == 2 && p >= 0.95f) {
                         rafahAttackHitsDone = 3
@@ -7457,29 +7472,29 @@ class ForestRpgRenderer(
                         flushDeferredRafahHits()
                     }
                 } else if (rafahAttackSkill == null && rafahAttackAction != BattleAction.CRITICAL) {
-                    // Normal 3-hit heavy Esmeralda axe combo: drag uppercut -> wide horizontal cleave -> Escanor guillotine!
-                    if (rafahAttackHitsDone == 0 && p >= 0.24f) {
+                    // Normal 3-hit heavy Esmeralda axe combo: fire each hit strictly AFTER its swing reaches blade contact!
+                    if (rafahAttackHitsDone == 0 && p >= 0.25f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = -32f; rafahAxeSmearTiltZ = 48f; rafahAxeSmearScale = 2.2f
+                        rafahAxeSmearTiltX = 16f; rafahAxeSmearTiltZ = 24f; rafahAxeSmearScale = 2.2f
                         resolveRafahAttackImpact(0.30f, isClaw = false)
-                    } else if (rafahAttackHitsDone == 1 && p >= 0.56f) {
+                    } else if (rafahAttackHitsDone == 1 && p >= 0.57f) {
                         rafahAttackHitsDone = 2
-                        rafahAxeSmearTiltX = 6f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 2.45f
+                        rafahAxeSmearTiltX = 12f; rafahAxeSmearTiltZ = -78f; rafahAxeSmearScale = 2.45f
                         resolveRafahAttackImpact(0.32f, isClaw = false)
-                    } else if (rafahAttackHitsDone == 2 && p >= 0.91f) {
+                    } else if (rafahAttackHitsDone == 2 && p >= 0.90f) {
                         rafahAttackHitsDone = 3
-                        rafahAxeSmearTiltX = 88f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 2.85f
+                        rafahAxeSmearTiltX = 76f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 2.85f
                         resolveRafahAttackImpact(0.48f, isClaw = false)
                     }
                 } else if (sid == "rafah_1") {
                     // Fenda Esmeralda: heavy ground drag -> brutal uppercut -> follow-up slam!
-                    if (rafahAttackHitsDone == 0 && p >= 0.54f) {
+                    if (rafahAttackHitsDone == 0 && p >= 0.56f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = -46f; rafahAxeSmearTiltZ = 40f; rafahAxeSmearScale = 2.75f
+                        rafahAxeSmearTiltX = 12f; rafahAxeSmearTiltZ = 20f; rafahAxeSmearScale = 2.75f
                         resolveRafahAttackImpact(0.48f, isClaw = false)
-                    } else if (rafahAttackHitsDone == 1 && p >= 0.84f) {
+                    } else if (rafahAttackHitsDone == 1 && p >= 0.85f) {
                         rafahAttackHitsDone = 2
-                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = -18f; rafahAxeSmearScale = 2.95f
+                        rafahAxeSmearTiltX = 80f; rafahAxeSmearTiltZ = -10f; rafahAxeSmearScale = 2.95f
                         resolveRafahAttackImpact(0.58f, isClaw = false)
                     } else if (rafahAttackHitsDone == 2 && p >= 0.95f) {
                         rafahAttackHitsDone = 3
@@ -7488,13 +7503,13 @@ class ForestRpgRenderer(
                 } else if (sid == "rafah_3") {
                     // Sentença Esmeralda: crouch coil -> huge leap arch -> crushing overhead slam!
                     rafahJumpY = if (p in 0.24f..0.72f) sin(((p - 0.24f) / 0.48f) * PI.toFloat()) * 2.25f else 0f
-                    if (rafahAttackHitsDone == 0 && p >= 0.71f) {
+                    if (rafahAttackHitsDone == 0 && p >= 0.72f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = 88f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.05f
+                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.05f
                         resolveRafahAttackImpact(0.65f, isClaw = false)
-                    } else if (rafahAttackHitsDone == 1 && p >= 0.85f) {
+                    } else if (rafahAttackHitsDone == 1 && p >= 0.86f) {
                         rafahAttackHitsDone = 2
-                        rafahAxeSmearTiltX = 12f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 2.85f
+                        rafahAxeSmearTiltX = 76f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 2.85f
                         resolveRafahAttackImpact(0.45f, isClaw = false)
                     } else if (rafahAttackHitsDone == 2 && p >= 0.95f) {
                         rafahAttackHitsDone = 3
@@ -7502,9 +7517,9 @@ class ForestRpgRenderer(
                     }
                 } else {
                     // Heavy Critical: Escanor slow overhead hoist -> devastating downward drop!
-                    if (rafahAttackHitsDone == 0 && p >= 0.74f) {
+                    if (rafahAttackHitsDone == 0 && p >= 0.75f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = 86f; rafahAxeSmearTiltZ = 14f; rafahAxeSmearScale = 2.95f
+                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = 10f; rafahAxeSmearScale = 2.95f
                         resolveRafahAttackImpact(1.0f, isClaw = false)
                     }
                 }
@@ -8995,10 +9010,25 @@ class ForestRpgRenderer(
                             return
                         } else if (queuedLina == null && heroActMode == ActorActMode.NONE && !linaAttackActive && !rafahAttackActive && linaActMode == ActorActMode.NONE && linaActionTimer <= 0f && linaIp >= IP_COM_POINT) {
                             linaIp = IP_COM_POINT
-                            if (autoBattleEnabled) {
+                            if (autoBattleMode == AutoBattleMode.ATTACK) {
+                                val chargingFoe = living.firstOrNull { it.isChargingAct }
+                                val target = chargingFoe ?: focusTarget
+                                val action = if (chargingFoe != null || target.actMode == ActorActMode.MISS_STUN || battleTurnCount % 3 == 1) {
+                                    BattleAction.CRITICAL
+                                } else {
+                                    BattleAction.COMBO
+                                }
+                                performLinaAttack(action, null, target)
+                            } else if (autoBattleMode == AutoBattleMode.MAGIC) {
                                 val ls = linaStatsSnapshot()
+                                val chargingFoe = living.firstOrNull { it.isChargingAct }
+                                val target = chargingFoe ?: focusTarget
+                                val anyAllyLow = (stats.hp < stats.maxHp * 0.55f) ||
+                                    (linaHp < linaMaxHp * 0.55f) ||
+                                    (rafahInBattle && rafahHp > 0 && rafahHp < rafahMaxHp * 0.55f)
                                 val autoSkill = when {
-                                    linaHp < linaMaxHp * 0.45f && linaSp >= 20 -> RpgCatalog.skillById("lina_4")
+                                    anyAllyLow && linaSp >= 20 -> RpgCatalog.skillById("lina_4")
+                                    chargingFoe != null && linaSp >= 22 -> RpgCatalog.skillById("lina_2")
                                     linaAtkBuffTurns <= 0 && linaSp >= 16 -> RpgCatalog.skillById("lina_3")
                                     linaLevel >= 24 && linaSp >= 46 -> RpgCatalog.skillById("lina_7")
                                     linaLevel >= 14 && linaSp >= 34 -> RpgCatalog.skillById("lina_6")
@@ -9007,8 +9037,8 @@ class ForestRpgRenderer(
                                     else -> RpgCatalog.linaSkills.firstOrNull { RpgCatalog.isSkillUnlocked(it, ls) && linaSp >= it.cost }
                                         ?: RpgCatalog.mpSkills.firstOrNull { RpgCatalog.isSkillUnlocked(it, ls) && !RpgCatalog.isSelfSkill(it) && linaMp >= it.cost }
                                 }
-                                if (autoSkill != null) queueLinaSkill(autoSkill, focusTarget)
-                                else performLinaAttack(BattleAction.COMBO, null, focusTarget)
+                                if (autoSkill != null) queueLinaSkill(autoSkill, target)
+                                else performLinaAttack(if (chargingFoe != null) BattleAction.CRITICAL else BattleAction.COMBO, null, target)
                             } else {
                                 activeCommandActor = PartyActor.LINA
                                 battleFlow = BattleFlowState.PLAYER_COMMAND
@@ -9055,15 +9085,32 @@ class ForestRpgRenderer(
                             return
                         } else if (queuedRafah == null && heroActMode == ActorActMode.NONE && !linaAttackActive && !rafahAttackActive && rafahActMode == ActorActMode.NONE && rafahActionTimer <= 0f && rafahIp >= IP_COM_POINT) {
                             rafahIp = IP_COM_POINT
-                            if (autoBattleEnabled) {
+                            if (autoBattleMode == AutoBattleMode.ATTACK) {
+                                val chargingFoe = living.firstOrNull { it.isChargingAct }
+                                val target = chargingFoe ?: focusTarget
+                                val action = if (chargingFoe != null || target.actMode == ActorActMode.MISS_STUN || battleTurnCount % 3 == 2) {
+                                    BattleAction.CRITICAL
+                                } else {
+                                    BattleAction.COMBO
+                                }
+                                performRafahAttack(action, null, target)
+                            } else if (autoBattleMode == AutoBattleMode.MAGIC) {
+                                val rs = rafahStatsSnapshot()
+                                val chargingFoe = living.firstOrNull { it.isChargingAct }
+                                val target = chargingFoe ?: focusTarget
+                                val cancelSp = if (chargingFoe != null) {
+                                    RpgCatalog.rafahSkills.firstOrNull { RpgCatalog.isSkillUnlocked(it, rs) && it.canCancel && rafahSp >= it.cost }
+                                } else null
                                 val autoSkill = when {
+                                    cancelSp != null -> cancelSp
                                     rafahAtkBuffTurns <= 0 && rafahSp >= 18 -> RpgCatalog.skillById("rafah_4")
                                     rafahLevel >= 24 && rafahSp >= 48 -> RpgCatalog.skillById("rafah_6")
                                     rafahSp >= 24 -> RpgCatalog.skillById("rafah_2")
-                                    else -> RpgCatalog.rafahSkills.firstOrNull { rafahSp >= it.cost }
+                                    else -> RpgCatalog.rafahSkills.firstOrNull { RpgCatalog.isSkillUnlocked(it, rs) && rafahSp >= it.cost }
+                                        ?: RpgCatalog.mpSkills.firstOrNull { RpgCatalog.isSkillUnlocked(it, rs) && !RpgCatalog.isSelfSkill(it) && rafahMp >= it.cost }
                                 }
-                                if (autoSkill != null) queueRafahSkill(autoSkill, focusTarget)
-                                else performRafahAttack(BattleAction.COMBO, null, focusTarget)
+                                if (autoSkill != null) queueRafahSkill(autoSkill, target)
+                                else performRafahAttack(if (chargingFoe != null) BattleAction.CRITICAL else BattleAction.COMBO, null, target)
                             } else {
                                 activeCommandActor = PartyActor.RAFAH
                                 battleFlow = BattleFlowState.PLAYER_COMMAND
@@ -13320,7 +13367,7 @@ class ForestRpgRenderer(
         val stance = RafahPose()
         return when (move) {
             RafahAnimMove.COMBO_AXE_3HIT -> when {
-                // HIT 1: Heavy drag uppercut (0..0.34)
+                // HIT 1: Heavy drag uppercut finishing with emerald blade facing squarely forward (0..0.25)
                 p < 0.18f -> {
                     val t = smooth01(p / 0.18f)
                     lerpRafahPose(
@@ -13356,12 +13403,12 @@ class ForestRpgRenderer(
                             rThighPitch = 16f, rKneeBend = 34f, rHipRoll = -14f,
                             lShPitch = 26f, lShRoll = 36f, lElbow = 38f,
                             rShPitch = -126f, rShRoll = -12f, rElbow = 18f,
-                            axePitch = 52f, axeRoll = 26f,
+                            axePitch = 168f, axeRoll = 16f,
                         ),
                         t,
                     )
                 }
-                // HIT 2: Wide horse-stance horizontal cleave (0.25..0.64)
+                // HIT 2: Wide horse-stance horizontal cleave with blade sweeping forward (0.25..0.57)
                 p < 0.50f -> {
                     val t = smooth01((p - 0.25f) / 0.25f)
                     lerpRafahPose(
@@ -13372,7 +13419,7 @@ class ForestRpgRenderer(
                             rThighPitch = 16f, rKneeBend = 34f, rHipRoll = -14f,
                             lShPitch = 26f, lShRoll = 36f, lElbow = 38f,
                             rShPitch = -126f, rShRoll = -12f, rElbow = 18f,
-                            axePitch = 52f, axeRoll = 26f,
+                            axePitch = 168f, axeRoll = 16f,
                         ),
                         RafahPose(
                             pelvisDrop = 0.20f, lungeZ = 0.24f, pelvisTwist = 28f, pelvisRoll = 4f,
@@ -13405,14 +13452,14 @@ class ForestRpgRenderer(
                             rThighPitch = -48f, rKneeBend = 78f, rHipRoll = -16f,
                             lShPitch = 18f, lShRoll = 42f, lElbow = 40f,
                             rShPitch = -56f, rShRoll = -54f, rElbow = 12f,
-                            axePitch = 28f, axeRoll = -78f,
+                            axePitch = 58f, axeRoll = -78f,
                         ),
                         t,
                     )
                 }
-                // HIT 3: Escanor slow overhead hoist (0.57..0.82) -> dramatic apex hold (0.82..0.87) -> crushing guillotine (0.87..1.0)
-                p < 0.82f -> {
-                    val t = smooth01((p - 0.57f) / 0.25f)
+                // HIT 3: Escanor slow overhead hoist (0.57..0.80) -> apex hold (0.80..0.85) -> crushing guillotine (0.85..0.90) -> clear extended follow-through hold (0.90..1.0)
+                p < 0.80f -> {
+                    val t = smooth01((p - 0.57f) / 0.23f)
                     lerpRafahPose(
                         RafahPose(
                             pelvisDrop = 0.16f, lungeZ = 0.62f, pelvisTwist = -34f, pelvisRoll = -6f,
@@ -13421,7 +13468,7 @@ class ForestRpgRenderer(
                             rThighPitch = -48f, rKneeBend = 78f, rHipRoll = -16f,
                             lShPitch = 18f, lShRoll = 42f, lElbow = 40f,
                             rShPitch = -56f, rShRoll = -54f, rElbow = 12f,
-                            axePitch = 28f, axeRoll = -78f,
+                            axePitch = 58f, axeRoll = -78f,
                         ),
                         RafahPose(
                             pelvisDrop = 0.16f, lungeZ = -0.10f, pelvisTwist = 0f, pelvisRoll = 0f,
@@ -13435,7 +13482,7 @@ class ForestRpgRenderer(
                         t,
                     )
                 }
-                p < 0.87f -> RafahPose(
+                p < 0.85f -> RafahPose(
                     pelvisDrop = 0.18f, lungeZ = -0.12f, pelvisTwist = 0f, pelvisRoll = 0f,
                     chestPitch = -28f, chestTwist = -8f, headPitch = 14f,
                     lThighPitch = -44f, lKneeBend = 80f, lHipRoll = 15f,
@@ -13444,8 +13491,8 @@ class ForestRpgRenderer(
                     rShPitch = -156f, rShRoll = 18f, rElbow = 20f,
                     axePitch = -26f, axeRoll = 0f,
                 )
-                p < 0.92f -> {
-                    val t = easeInPow((p - 0.87f) / 0.05f, 3f)
+                p < 0.90f -> {
+                    val t = easeInPow((p - 0.85f) / 0.05f, 3f)
                     lerpRafahPose(
                         RafahPose(
                             pelvisDrop = 0.18f, lungeZ = -0.12f, pelvisTwist = 0f, pelvisRoll = 0f,
@@ -13457,29 +13504,29 @@ class ForestRpgRenderer(
                             axePitch = -26f, axeRoll = 0f,
                         ),
                         RafahPose(
-                            pelvisDrop = 0.28f, lungeZ = 0.88f, pelvisTwist = 8f, pelvisRoll = 0f,
-                            chestPitch = 46f, chestTwist = 12f, headPitch = -22f,
+                            pelvisDrop = 0.26f, lungeZ = 0.90f, pelvisTwist = 8f, pelvisRoll = 0f,
+                            chestPitch = 42f, chestTwist = 12f, headPitch = -20f,
                             lThighPitch = -56f, lKneeBend = 88f, lHipRoll = 15f,
                             rThighPitch = 20f, rKneeBend = 34f, rHipRoll = -15f,
-                            lShPitch = -36f, lShRoll = -24f, lElbow = 16f,
-                            rShPitch = -38f, rShRoll = 18f, rElbow = 14f,
-                            axePitch = 78f, axeRoll = 0f,
+                            lShPitch = -66f, lShRoll = -22f, lElbow = 16f,
+                            rShPitch = -68f, rShRoll = 16f, rElbow = 16f,
+                            axePitch = 118f, axeRoll = 0f,
                         ),
                         t,
                     )
                 }
                 else -> RafahPose(
-                    pelvisDrop = 0.28f, lungeZ = 0.88f, pelvisTwist = 8f, pelvisRoll = 0f,
-                    chestPitch = 46f, chestTwist = 12f, headPitch = -22f,
+                    pelvisDrop = 0.26f, lungeZ = 0.90f, pelvisTwist = 8f, pelvisRoll = 0f,
+                    chestPitch = 42f, chestTwist = 12f, headPitch = -20f,
                     lThighPitch = -56f, lKneeBend = 88f, lHipRoll = 15f,
                     rThighPitch = 20f, rKneeBend = 34f, rHipRoll = -15f,
-                    lShPitch = -36f, lShRoll = -24f, lElbow = 16f,
-                    rShPitch = -38f, rShRoll = 18f, rElbow = 14f,
-                    axePitch = 78f, axeRoll = 0f,
+                    lShPitch = -66f, lShRoll = -22f, lElbow = 16f,
+                    rShPitch = -68f, rShRoll = 16f, rElbow = 16f,
+                    axePitch = 118f, axeRoll = 0f,
                 )
             }
 
-            // Escanor heavy overhead pull -> hang-time -> catastrophic crushing slam!
+            // Escanor heavy overhead pull -> hang-time -> catastrophic crushing slam with forward-extended blade!
             RafahAnimMove.CRIT_ESMERALDA_CLEAVE,
             RafahAnimMove.SP_JUIZO_ESMERALDA -> {
                 val isUlt = move == RafahAnimMove.SP_JUIZO_ESMERALDA
@@ -13525,30 +13572,30 @@ class ForestRpgRenderer(
                                 axePitch = -32f, axeRoll = 0f,
                             ),
                             RafahPose(
-                                pelvisDrop = 0.30f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
-                                chestPitch = 48f, chestTwist = 14f, headPitch = -24f,
+                                pelvisDrop = 0.28f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
+                                chestPitch = 42f, chestTwist = 14f, headPitch = -22f,
                                 lThighPitch = -58f, lKneeBend = 90f, lHipRoll = 16f,
                                 rThighPitch = 22f, rKneeBend = 32f, rHipRoll = -16f,
-                                lShPitch = if (isUlt) -32f else 28f, lShRoll = if (isUlt) -24f else 44f, lElbow = 18f,
-                                rShPitch = -34f, rShRoll = if (isUlt) 18f else -12f, rElbow = 12f,
-                                axePitch = 82f, axeRoll = 0f,
+                                lShPitch = if (isUlt) -64f else 28f, lShRoll = if (isUlt) -22f else 44f, lElbow = 18f,
+                                rShPitch = -66f, rShRoll = if (isUlt) 16f else -12f, rElbow = 16f,
+                                axePitch = 122f, axeRoll = 0f,
                             ),
                             t,
                         )
                     }
                     else -> RafahPose(
-                        pelvisDrop = 0.30f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
-                        chestPitch = 48f, chestTwist = 14f, headPitch = -24f,
+                        pelvisDrop = 0.28f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
+                        chestPitch = 42f, chestTwist = 14f, headPitch = -22f,
                         lThighPitch = -58f, lKneeBend = 90f, lHipRoll = 16f,
                         rThighPitch = 22f, rKneeBend = 32f, rHipRoll = -16f,
-                        lShPitch = if (isUlt) -32f else 28f, lShRoll = if (isUlt) -24f else 44f, lElbow = 18f,
-                        rShPitch = -34f, rShRoll = if (isUlt) 18f else -12f, rElbow = 12f,
-                        axePitch = 82f, axeRoll = 0f,
+                        lShPitch = if (isUlt) -64f else 28f, lShRoll = if (isUlt) -22f else 44f, lElbow = 18f,
+                        rShPitch = -66f, rShRoll = if (isUlt) 16f else -12f, rElbow = 16f,
+                        axePitch = 122f, axeRoll = 0f,
                     )
                 }
             }
 
-            // Fenda Esmeralda: low rear drag -> explosive rising uppercut -> brutal downward chop!
+            // Fenda Esmeralda: low rear drag -> explosive rising uppercut (blade forward!) -> brutal downward chop!
             RafahAnimMove.SP_FENDA_ESMERALDA -> when {
                 p < 0.44f -> {
                     val t = smooth01(p / 0.44f)
@@ -13585,7 +13632,7 @@ class ForestRpgRenderer(
                             rThighPitch = 20f, rKneeBend = 32f, rHipRoll = -15f,
                             lShPitch = -142f, lShRoll = -20f, lElbow = 18f,
                             rShPitch = -148f, rShRoll = 14f, rElbow = 16f,
-                            axePitch = -16f, axeRoll = 0f,
+                            axePitch = 196f, axeRoll = 0f,
                         ),
                         t,
                     )
@@ -13600,28 +13647,28 @@ class ForestRpgRenderer(
                             rThighPitch = 20f, rKneeBend = 32f, rHipRoll = -15f,
                             lShPitch = -142f, lShRoll = -20f, lElbow = 18f,
                             rShPitch = -148f, rShRoll = 14f, rElbow = 16f,
-                            axePitch = -16f, axeRoll = 0f,
+                            axePitch = 196f, axeRoll = 0f,
                         ),
                         RafahPose(
-                            pelvisDrop = 0.28f, lungeZ = 1.05f, pelvisTwist = -16f, pelvisRoll = 4f,
-                            chestPitch = 46f, chestTwist = -22f, headPitch = -22f,
+                            pelvisDrop = 0.26f, lungeZ = 1.05f, pelvisTwist = -16f, pelvisRoll = 4f,
+                            chestPitch = 42f, chestTwist = -22f, headPitch = -20f,
                             lThighPitch = -26f, lKneeBend = 64f, lHipRoll = 16f,
                             rThighPitch = -54f, rKneeBend = 84f, rHipRoll = -16f,
-                            lShPitch = -36f, lShRoll = -22f, lElbow = 16f,
-                            rShPitch = -38f, rShRoll = 16f, rElbow = 12f,
-                            axePitch = 78f, axeRoll = -10f,
+                            lShPitch = -64f, lShRoll = -22f, lElbow = 16f,
+                            rShPitch = -66f, rShRoll = 16f, rElbow = 16f,
+                            axePitch = 120f, axeRoll = -10f,
                         ),
                         t,
                     )
                 }
                 else -> RafahPose(
-                    pelvisDrop = 0.28f, lungeZ = 1.05f, pelvisTwist = -16f, pelvisRoll = 4f,
-                    chestPitch = 46f, chestTwist = -22f, headPitch = -22f,
+                    pelvisDrop = 0.26f, lungeZ = 1.05f, pelvisTwist = -16f, pelvisRoll = 4f,
+                    chestPitch = 42f, chestTwist = -22f, headPitch = -20f,
                     lThighPitch = -26f, lKneeBend = 64f, lHipRoll = 16f,
                     rThighPitch = -54f, rKneeBend = 84f, rHipRoll = -16f,
-                    lShPitch = -36f, lShRoll = -22f, lElbow = 16f,
-                    rShPitch = -38f, rShRoll = 16f, rElbow = 12f,
-                    axePitch = 78f, axeRoll = -10f,
+                    lShPitch = -64f, lShRoll = -22f, lElbow = 16f,
+                    rShPitch = -66f, rShRoll = 16f, rElbow = 16f,
+                    axePitch = 120f, axeRoll = -10f,
                 )
             }
 
@@ -13672,24 +13719,24 @@ class ForestRpgRenderer(
                         axePitch = -28f, axeRoll = 0f,
                     ),
                     RafahPose(
-                        pelvisDrop = 0.34f, lungeZ = 0.92f, pelvisTwist = 0f, pelvisRoll = 0f,
-                        chestPitch = 50f, chestTwist = 0f, headPitch = -26f,
+                        pelvisDrop = 0.30f, lungeZ = 0.92f, pelvisTwist = 0f, pelvisRoll = 0f,
+                        chestPitch = 44f, chestTwist = 0f, headPitch = -24f,
                         lThighPitch = -58f, lKneeBend = 94f, lHipRoll = 17f,
                         rThighPitch = 22f, rKneeBend = 34f, rHipRoll = -17f,
-                        lShPitch = -30f, lShRoll = -24f, lElbow = 18f,
-                        rShPitch = -32f, rShRoll = 18f, rElbow = 14f,
-                        axePitch = 82f, axeRoll = 0f,
+                        lShPitch = -62f, lShRoll = -22f, lElbow = 16f,
+                        rShPitch = -64f, rShRoll = 16f, rElbow = 16f,
+                        axePitch = 118f, axeRoll = 0f,
                     ),
                     easeInPow((p - 0.64f) / 0.08f, 3f),
                 )
                 else -> RafahPose(
-                    pelvisDrop = 0.34f, lungeZ = 0.92f, pelvisTwist = 0f, pelvisRoll = 0f,
-                    chestPitch = 50f, chestTwist = 0f, headPitch = -26f,
+                    pelvisDrop = 0.30f, lungeZ = 0.92f, pelvisTwist = 0f, pelvisRoll = 0f,
+                    chestPitch = 44f, chestTwist = 0f, headPitch = -24f,
                     lThighPitch = -58f, lKneeBend = 94f, lHipRoll = 17f,
                     rThighPitch = 22f, rKneeBend = 34f, rHipRoll = -17f,
-                    lShPitch = -30f, lShRoll = -24f, lElbow = 18f,
-                    rShPitch = -32f, rShRoll = 18f, rElbow = 14f,
-                    axePitch = 82f, axeRoll = 0f,
+                    lShPitch = -62f, lShRoll = -22f, lElbow = 16f,
+                    rShPitch = -64f, rShRoll = 16f, rElbow = 16f,
+                    axePitch = 118f, axeRoll = 0f,
                 )
             }
 
@@ -16444,6 +16491,7 @@ class ForestRpgRenderer(
                 battleBlurFactor = battleBlurFactor,
                 battleShatterProgress = battleShatterProgress,
                 autoBattleEnabled = autoBattleEnabled,
+                autoBattleMode = autoBattleMode,
                 hasSavedGame = saveStore?.hasSave() == true,
                 worldZone = worldZone,
                 interiorTitle = currentInterior()?.title ?: "",
@@ -16533,21 +16581,42 @@ class ForestRpgRenderer(
         selectedEnemySlotId = target.slotId
 
         val hpRatio = stats.hp.toFloat() / stats.maxHp.coerceAtLeast(1).toFloat()
+
+        // ===== MODO ATAQUE: somente ataques normais, crítico e sustentação com poções =====
+        if (autoBattleMode == AutoBattleMode.ATTACK) {
+            if (hpRatio < 0.48f && stats.potions > 0) {
+                queuePlayerCommand(BattleAction.POTION)
+                return
+            }
+            if (chargingEnemy != null || target.actMode == ActorActMode.MISS_STUN || battleTurnCount % 3 == 1) {
+                queuePlayerCommand(BattleAction.CRITICAL)
+            } else {
+                queuePlayerCommand(BattleAction.COMBO)
+            }
+            return
+        }
+
+        // ===== MODO MAGIA: sustentação total (cura + poções), buffs, cancel com SP/crítico e magias =====
         val unlockedMp = RpgCatalog.mpSkills.filter { RpgCatalog.isSkillUnlocked(it, stats) }
         val unlockedSp = RpgCatalog.spSkills.filter { RpgCatalog.isSkillUnlocked(it, stats) }
 
-        // 1. Emergency Elixir when critical HP
+        // 1. Emergency Elixir when critically low HP
         if (hpRatio < 0.36f && stats.potions > 0) {
             queuePlayerCommand(BattleAction.POTION)
             return
         }
-        // 2. Water heal spell when below half HP
+        // 2. Water heal spell when below 58% HP (falls back to Potion if MP is insufficient)
         val healSpell = unlockedMp.firstOrNull { it.buffType == BuffType.HEAL && stats.mp >= it.cost }
-        if (hpRatio < 0.52f && healSpell != null) {
-            queuePlayerSkill(healSpell.id)
-            return
+        if (hpRatio < 0.58f) {
+            if (healSpell != null) {
+                queuePlayerSkill(healSpell.id)
+                return
+            } else if (stats.potions > 0 && hpRatio < 0.48f) {
+                queuePlayerCommand(BattleAction.POTION)
+                return
+            }
         }
-        // 3. Cancel an enemy currently conjuring!
+        // 3. Cancel an enemy currently conjuring (prefer cancel-capable SP skill, fallback to CRITICAL)!
         if (chargingEnemy != null) {
             val cancelSp = unlockedSp.firstOrNull { it.canCancel && stats.fury >= it.cost }
             if (cancelSp != null) {
@@ -16557,16 +16626,22 @@ class ForestRpgRenderer(
             }
             return
         }
-        // 4. Keep elemental self-buffs active if plenty of MP
+        // 4. Keep self-buffs active (SP buff sp_4 or elemental MP buffs)
         if (heroAtkBuffTurns <= 0) {
-            val atkBuff = unlockedMp.firstOrNull { it.buffType == BuffType.ATK_UP && stats.mp >= it.cost + 10 }
-            if (atkBuff != null) { queuePlayerSkill(atkBuff.id); return }
+            val furySpBuff = unlockedSp.firstOrNull { it.id == "sp_4" && stats.fury >= it.cost }
+            val atkMpBuff = unlockedMp.firstOrNull { it.buffType == BuffType.ATK_UP && stats.mp >= it.cost + 8 }
+            if (furySpBuff != null) { queuePlayerSkill(furySpBuff.id); return }
+            if (atkMpBuff != null) { queuePlayerSkill(atkMpBuff.id); return }
+        }
+        if (heroDefBuffTurns <= 0 && (isBossBattle || hpRatio < 0.72f)) {
+            val defBuff = unlockedMp.firstOrNull { it.buffType == BuffType.DEF_UP && stats.mp >= it.cost + 8 }
+            if (defBuff != null) { queuePlayerSkill(defBuff.id); return }
         }
         if (heroSpdBuffTurns <= 0 && isBossBattle) {
-            val spdBuff = unlockedMp.firstOrNull { it.buffType == BuffType.SPD_UP && stats.mp >= it.cost + 10 }
+            val spdBuff = unlockedMp.firstOrNull { it.buffType == BuffType.SPD_UP && stats.mp >= it.cost + 8 }
             if (spdBuff != null) { queuePlayerSkill(spdBuff.id); return }
         }
-        // 5. Exploit elemental weakness with an offensive MP spell
+        // 5. Exploit elemental weakness with best offensive MP spell
         val targetElem = RpgCatalog.monsterElementOf(target.entity.archetype)
         val bestSpell = unlockedMp
             .filter { it.buffType == null && it.healHp == 0 && stats.mp >= it.cost }
@@ -16574,7 +16649,7 @@ class ForestRpgRenderer(
                 val (mult, _) = RpgCatalog.elementalMultiplier(sk.elements, targetElem)
                 sk.powerMult * mult
             }
-        if (bestSpell != null && stats.mp >= bestSpell.cost + 6) {
+        if (bestSpell != null && stats.mp >= bestSpell.cost + 4) {
             queuePlayerSkill(bestSpell.id)
             return
         }
@@ -16584,8 +16659,8 @@ class ForestRpgRenderer(
             queuePlayerSkill(bestSp.id)
             return
         }
-        // 7. Reliable Combo attack
-        queuePlayerCommand(BattleAction.COMBO)
+        // 7. Reliable Combo (or Critical against stunned enemy)
+        queuePlayerCommand(if (target.actMode == ActorActMode.MISS_STUN) BattleAction.CRITICAL else BattleAction.COMBO)
     }
 
     fun release() {

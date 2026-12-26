@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.game.world.AutoBattleMode
 import com.example.game.world.BattleHudInfo
 import com.example.game.world.BuffState
 import com.example.game.world.BuffType
@@ -769,11 +770,32 @@ private fun GrandiaSegmentedBar(
 
 @Composable
 internal fun CompactTopRightBattleControls(
-    autoActive: Boolean,
+    autoMode: AutoBattleMode,
     onToggleAuto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val metrics = LocalGameUiMetrics.current
+    val autoActive = autoMode != AutoBattleMode.OFF
+    val accentColor = when (autoMode) {
+        AutoBattleMode.OFF -> AshMuted.copy(alpha = 0.45f)
+        AutoBattleMode.ATTACK -> Color(0xFFFFB74D)
+        AutoBattleMode.MAGIC -> StealthEmerald
+    }
+    val containerColor = when (autoMode) {
+        AutoBattleMode.OFF -> IronDark.copy(alpha = 0.68f)
+        AutoBattleMode.ATTACK -> Color(0xFF33200C).copy(alpha = 0.90f)
+        AutoBattleMode.MAGIC -> Color(0xFF0E2B20).copy(alpha = 0.90f)
+    }
+    val borderColor = when (autoMode) {
+        AutoBattleMode.OFF -> GrandiaGoldMid.copy(alpha = 0.45f)
+        AutoBattleMode.ATTACK -> Color(0xFFFFB74D).copy(alpha = 0.88f)
+        AutoBattleMode.MAGIC -> StealthEmerald.copy(alpha = 0.88f)
+    }
+    val desc = when (autoMode) {
+        AutoBattleMode.OFF -> "Ativar batalha automática (Modo Ataque)"
+        AutoBattleMode.ATTACK -> "Auto Ataque ativo — tocar para Modo Magia"
+        AutoBattleMode.MAGIC -> "Auto Magia ativo — tocar para desativar"
+    }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(metrics.s(6.dp, min = 3.dp)),
@@ -781,17 +803,17 @@ internal fun CompactTopRightBattleControls(
     ) {
         Surface(
             onClick = onToggleAuto,
-            color = if (autoActive) Color(0xFF0E2B20).copy(alpha = 0.88f) else IronDark.copy(alpha = 0.68f),
+            color = containerColor,
             shape = RoundedCornerShape(metrics.corner(12.dp)),
             border = BorderStroke(
-                width = 1.dp,
-                color = if (autoActive) StealthEmerald.copy(alpha = 0.85f) else GrandiaGoldMid.copy(alpha = 0.45f),
+                width = if (autoActive) 1.25.dp else 1.dp,
+                color = borderColor,
             ),
             modifier = Modifier
                 .heightIn(min = metrics.buttonHeight)
                 .testTag("battle_auto_button")
                 .semantics {
-                    contentDescription = if (autoActive) "Desativar batalha automática" else "Ativar batalha automática"
+                    contentDescription = desc
                 },
         ) {
             Row(
@@ -806,15 +828,15 @@ internal fun CompactTopRightBattleControls(
                     modifier = Modifier
                         .size(metrics.s(7.dp, min = 5.dp))
                         .clip(CircleShape)
-                        .background(if (autoActive) StealthEmerald else AshMuted.copy(alpha = 0.45f)),
+                        .background(accentColor),
                 )
                 Text(
-                    text = "Auto",
+                    text = autoMode.shortLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = metrics.sp(10.5f, min = 7.5f, max = 11.5f),
                         fontWeight = if (autoActive) FontWeight.Bold else FontWeight.Medium,
                     ),
-                    color = if (autoActive) StealthEmerald else ParchmentWhite.copy(alpha = 0.85f),
+                    color = if (autoActive) accentColor else ParchmentWhite.copy(alpha = 0.85f),
                     maxLines = 1,
                 )
             }

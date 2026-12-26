@@ -70,6 +70,12 @@ enum class PartyActor {
     RAFAH,
 }
 
+enum class AutoBattleMode(val label: String, val shortLabel: String) {
+    OFF("Desligado", "Auto"),
+    ATTACK("Ataque", "Auto ATQ"),
+    MAGIC("Magia", "Auto MAG"),
+}
+
 enum class BattleTransitionPhase {
     NONE,
     FREEZE,
@@ -397,6 +403,7 @@ data class HudSnapshot(
     val battleBlurFactor: Float = 0f,
     val battleShatterProgress: Float = 0f,
     val autoBattleEnabled: Boolean = false,
+    val autoBattleMode: AutoBattleMode = AutoBattleMode.OFF,
     val hasSavedGame: Boolean = false,
     val worldZone: WorldZone = WorldZone.LABYRINTH,
     val chestOpened: Boolean = false,

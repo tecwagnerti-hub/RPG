@@ -206,13 +206,13 @@ object CombatHitRules {
 object FieldChaseRules {
     const val HERO_WALK_SPEED = 6.1f
     const val HERO_SPRINT_SPEED = 7.9f
-    const val CHASE_SPEED_MULTIPLIER_VS_HERO = 2.0f
-    const val CHASE_SPEED_BOOST = 2.0f
-    const val AMBUSH_CHASE_SPEED_BOOST = 2.15f
-    const val DEFAULT_LEASH_DISTANCE = 15.0f
-    const val AMBUSH_LEASH_DISTANCE = 17.0f
+    const val CHASE_SPEED_MULTIPLIER_VS_HERO = 1.16f
+    const val CHASE_SPEED_BOOST = 1.16f
+    const val AMBUSH_CHASE_SPEED_BOOST = 1.26f
+    const val DEFAULT_LEASH_DISTANCE = 14.0f
+    const val AMBUSH_LEASH_DISTANCE = 16.0f
     const val ALERT_HOP_VELOCITY = 4.9f
-    const val ALERT_ANTICIPATION_SEC = 0.24f
+    const val ALERT_ANTICIPATION_SEC = 0.38f
     const val ALERT_POP_DURATION_SEC = 1.15f
     const val DEAGGRO_POP_DURATION_SEC = 1.05f
     const val MAX_CHASE_STUCK_SEC = 1.85f
@@ -224,7 +224,7 @@ object FieldChaseRules {
         if (isAmbush) AMBUSH_CHASE_SPEED_BOOST else CHASE_SPEED_BOOST
 
     /**
-     * Exact world-space pursuit speed: 2x the hero's sprint speed (15.8 u/s normal, ~17.0 u/s ambush).
+     * Exact world-space pursuit speed: slightly faster than hero sprint (~9.2 u/s normal, ~10.0 u/s ambush).
      */
     fun chaseSpeedFor(isAmbush: Boolean): Float =
         HERO_SPRINT_SPEED * chaseSpeedMultiplier(isAmbush)

@@ -1730,7 +1730,7 @@ private fun GrandiaBattleOverlay(
                         horizontalArrangement = Arrangement.End,
                     ) {
                         CompactTopRightBattleControls(
-                            autoActive = hud.autoBattleEnabled,
+                            autoMode = hud.autoBattleMode,
                             onToggleAuto = onToggleAuto,
                         )
                     }
@@ -1743,7 +1743,7 @@ private fun GrandiaBattleOverlay(
                     modifier = Modifier.align(Alignment.TopStart),
                 )
                 CompactTopRightBattleControls(
-                    autoActive = hud.autoBattleEnabled,
+                    autoMode = hud.autoBattleMode,
                     onToggleAuto = onToggleAuto,
                     modifier = Modifier.align(Alignment.TopEnd),
                 )
