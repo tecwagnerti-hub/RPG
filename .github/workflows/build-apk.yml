@@ -36,19 +36,12 @@ jobs:
       - name: Generate temporary debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
+            echo "::warning::debug.keystore.base64 ausente! Gerando chave temporária; APKs antigos não poderão ser atualizados sem desinstalar."
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA256|fingerprint' || true
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Prepare release version and APK
+      - name: Prepare release version
         id: prepare_release
         run: |
           GRADLE_FILE=""
@@ -60,21 +53,36 @@ jobs:
 
           VERSION=""
           if [ -n "$GRADLE_FILE" ]; then
-            VERSION=$(grep -oE 'versionName[[:space:]]*=?[[:space:]]*"[^"]+"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
+            VERSION=$(grep -oE '(baseVersionName|versionName)[[:space:]]*=?[[:space:]]*"[^"]+"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)"/\1/')
           fi
           if [ -z "$VERSION" ]; then
-            VERSION="0.0"
+            VERSION="1.0"
           fi
 
+          VERSION_CODE=$((1 + ${{ github.run_number }}))
+          FULL_VERSION="${VERSION}-build.${{ github.run_number }}"
           TAG="v${VERSION}-build.${{ github.run_number }}"
           APK_NAME="LaminaNegra-v${VERSION}-build${{ github.run_number }}.apk"
           APK_PATH="app/build/outputs/apk/debug/${APK_NAME}"
 
-          mv app/build/outputs/apk/debug/app-debug.apk "$APK_PATH"
-
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "full_version=$FULL_VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug -PappVersionCode="${{ steps.prepare_release.outputs.version_code }}" -PappVersionName="${{ steps.prepare_release.outputs.full_version }}"
+
+      - name: Rename APK with version
+        run: mv app/build/outputs/apk/debug/app-debug.apk "${{ steps.prepare_release.outputs.apk_path }}"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: ${{ steps.prepare_release.outputs.apk_path }}
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2

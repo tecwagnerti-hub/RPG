@@ -7423,7 +7423,7 @@ class ForestRpgRenderer(
                     }
                     if (rafahAttackHitsDone == 0 && p >= 0.70f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.15f
+                        rafahAxeSmearTiltX = 58f; rafahAxeSmearTiltZ = 0f; rafahAxeSmearScale = 3.15f
                         rafahEmeraldPillarTimer = 1.45f
                         rafahEmeraldPillarPos = target?.entity?.pos ?: Vec3.ZERO
                         resolveRafahAttackImpact(0.62f, isClaw = false)
@@ -7519,7 +7519,7 @@ class ForestRpgRenderer(
                     // Heavy Critical: Escanor slow overhead hoist -> devastating downward drop!
                     if (rafahAttackHitsDone == 0 && p >= 0.75f) {
                         rafahAttackHitsDone = 1
-                        rafahAxeSmearTiltX = 82f; rafahAxeSmearTiltZ = 10f; rafahAxeSmearScale = 2.95f
+                        rafahAxeSmearTiltX = 58f; rafahAxeSmearTiltZ = 8f; rafahAxeSmearScale = 2.95f
                         resolveRafahAttackImpact(1.0f, isClaw = false)
                     }
                 }
@@ -13526,72 +13526,45 @@ class ForestRpgRenderer(
                 )
             }
 
-            // Escanor heavy overhead pull -> hang-time -> catastrophic crushing slam with forward-extended blade!
+            // Escanor heavy overhead pull (blade upright & forward, no excessive back-tilt) -> hang-time -> grounded crushing cleave!
             RafahAnimMove.CRIT_ESMERALDA_CLEAVE,
             RafahAnimMove.SP_JUIZO_ESMERALDA -> {
                 val isUlt = move == RafahAnimMove.SP_JUIZO_ESMERALDA
                 val peakEnd = if (isUlt) 0.56f else 0.58f
                 val holdEnd = if (isUlt) 0.64f else 0.68f
                 val slamEnd = if (isUlt) 0.70f else 0.75f
+                val peakPose = RafahPose(
+                    pelvisDrop = 0.14f, lungeZ = -0.14f, pelvisTwist = -8f, pelvisRoll = 0f,
+                    chestPitch = -12f, chestTwist = -14f, headPitch = 10f,
+                    lThighPitch = -40f, lKneeBend = 74f, lHipRoll = 16f,
+                    rThighPitch = -2f, rKneeBend = 40f, rHipRoll = -18f,
+                    lShPitch = if (isUlt) -144f else -28f, lShRoll = if (isUlt) -22f else 36f, lElbow = 22f,
+                    rShPitch = -148f, rShRoll = if (isUlt) 16f else -12f, rElbow = 22f,
+                    axePitch = 162f, axeRoll = 0f,
+                )
+                val holdPose = RafahPose(
+                    pelvisDrop = 0.16f, lungeZ = -0.16f, pelvisTwist = -8f, pelvisRoll = 0f,
+                    chestPitch = -14f, chestTwist = -14f, headPitch = 12f,
+                    lThighPitch = -40f, lKneeBend = 76f, lHipRoll = 16f,
+                    rThighPitch = 0f, rKneeBend = 38f, rHipRoll = -18f,
+                    lShPitch = if (isUlt) -148f else -24f, lShRoll = if (isUlt) -22f else 38f, lElbow = 24f,
+                    rShPitch = -152f, rShRoll = if (isUlt) 16f else -12f, rElbow = 24f,
+                    axePitch = 160f, axeRoll = 0f,
+                )
+                val slamPose = RafahPose(
+                    pelvisDrop = 0.24f, lungeZ = 0.86f, pelvisTwist = 12f, pelvisRoll = 0f,
+                    chestPitch = 26f, chestTwist = 14f, headPitch = -16f,
+                    lThighPitch = -52f, lKneeBend = 84f, lHipRoll = 16f,
+                    rThighPitch = 18f, rKneeBend = 32f, rHipRoll = -16f,
+                    lShPitch = if (isUlt) -54f else 24f, lShRoll = if (isUlt) -22f else 40f, lElbow = 18f,
+                    rShPitch = -56f, rShRoll = if (isUlt) 16f else -12f, rElbow = 18f,
+                    axePitch = 106f, axeRoll = 0f,
+                )
                 when {
-                    p < peakEnd -> {
-                        val t = smooth01(p / peakEnd)
-                        lerpRafahPose(
-                            stance,
-                            RafahPose(
-                                pelvisDrop = 0.16f, lungeZ = -0.22f, pelvisTwist = -8f, pelvisRoll = 0f,
-                                chestPitch = -30f, chestTwist = -16f, headPitch = 16f,
-                                lThighPitch = -44f, lKneeBend = 78f, lHipRoll = 16f,
-                                rThighPitch = -2f, rKneeBend = 42f, rHipRoll = -18f,
-                                lShPitch = if (isUlt) -158f else -28f, lShRoll = if (isUlt) -24f else 38f, lElbow = 18f,
-                                rShPitch = -160f, rShRoll = if (isUlt) 18f else -12f, rElbow = 16f,
-                                axePitch = -28f, axeRoll = 0f,
-                            ),
-                            t,
-                        )
-                    }
-                    p < holdEnd -> RafahPose(
-                        pelvisDrop = 0.18f, lungeZ = -0.24f, pelvisTwist = -8f, pelvisRoll = 0f,
-                        chestPitch = -32f, chestTwist = -16f, headPitch = 18f,
-                        lThighPitch = -44f, lKneeBend = 80f, lHipRoll = 16f,
-                        rThighPitch = 0f, rKneeBend = 40f, rHipRoll = -18f,
-                        lShPitch = if (isUlt) -162f else -22f, lShRoll = if (isUlt) -24f else 42f, lElbow = 20f,
-                        rShPitch = -164f, rShRoll = if (isUlt) 18f else -12f, rElbow = 18f,
-                        axePitch = -32f, axeRoll = 0f,
-                    )
-                    p < slamEnd -> {
-                        val t = easeInPow((p - holdEnd) / (slamEnd - holdEnd), 3f)
-                        lerpRafahPose(
-                            RafahPose(
-                                pelvisDrop = 0.18f, lungeZ = -0.24f, pelvisTwist = -8f, pelvisRoll = 0f,
-                                chestPitch = -32f, chestTwist = -16f, headPitch = 18f,
-                                lThighPitch = -44f, lKneeBend = 80f, lHipRoll = 16f,
-                                rThighPitch = 0f, rKneeBend = 40f, rHipRoll = -18f,
-                                lShPitch = if (isUlt) -162f else -22f, lShRoll = if (isUlt) -24f else 42f, lElbow = 20f,
-                                rShPitch = -164f, rShRoll = if (isUlt) 18f else -12f, rElbow = 18f,
-                                axePitch = -32f, axeRoll = 0f,
-                            ),
-                            RafahPose(
-                                pelvisDrop = 0.28f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
-                                chestPitch = 42f, chestTwist = 14f, headPitch = -22f,
-                                lThighPitch = -58f, lKneeBend = 90f, lHipRoll = 16f,
-                                rThighPitch = 22f, rKneeBend = 32f, rHipRoll = -16f,
-                                lShPitch = if (isUlt) -64f else 28f, lShRoll = if (isUlt) -22f else 44f, lElbow = 18f,
-                                rShPitch = -66f, rShRoll = if (isUlt) 16f else -12f, rElbow = 16f,
-                                axePitch = 122f, axeRoll = 0f,
-                            ),
-                            t,
-                        )
-                    }
-                    else -> RafahPose(
-                        pelvisDrop = 0.28f, lungeZ = 0.96f, pelvisTwist = 12f, pelvisRoll = 0f,
-                        chestPitch = 42f, chestTwist = 14f, headPitch = -22f,
-                        lThighPitch = -58f, lKneeBend = 90f, lHipRoll = 16f,
-                        rThighPitch = 22f, rKneeBend = 32f, rHipRoll = -16f,
-                        lShPitch = if (isUlt) -64f else 28f, lShRoll = if (isUlt) -22f else 44f, lElbow = 18f,
-                        rShPitch = -66f, rShRoll = if (isUlt) 16f else -12f, rElbow = 16f,
-                        axePitch = 122f, axeRoll = 0f,
-                    )
+                    p < peakEnd -> lerpRafahPose(stance, peakPose, smooth01(p / peakEnd))
+                    p < holdEnd -> holdPose
+                    p < slamEnd -> lerpRafahPose(holdPose, slamPose, easeInPow((p - holdEnd) / (slamEnd - holdEnd), 3f))
+                    else -> slamPose
                 }
             }
 

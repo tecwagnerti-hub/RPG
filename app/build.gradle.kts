@@ -13,11 +13,14 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
+    val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+    val baseVersionName = "1.0"
+    val appVersionName = (project.findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: baseVersionName
     applicationId = "com.aistudio.laminanegra.vrkxqp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = appVersionCode
+    versionName = appVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -693,6 +693,40 @@ private fun MenuLoadingScreen(
                 }
             }
         }
+        AppVersionBadge(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .testTag("loading_version_footer"),
+        )
+    }
+}
+
+@Composable
+private fun AppVersionBadge(modifier: Modifier = Modifier) {
+    val metrics = LocalGameUiMetrics.current
+    val rawName = com.example.BuildConfig.VERSION_NAME
+    val code = com.example.BuildConfig.VERSION_CODE
+    val label = if (rawName.contains("build", ignoreCase = true)) {
+        "v$rawName"
+    } else {
+        "v$rawName (b$code)"
+    }
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.66f),
+        shape = RoundedCornerShape(metrics.corner(8.dp)),
+        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.28f)),
+        modifier = modifier.padding(bottom = metrics.s(4.dp, min = 2.dp)),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = ParchmentWhite.copy(alpha = 0.88f),
+            modifier = Modifier.padding(
+                horizontal = metrics.s(8.dp, min = 6.dp),
+                vertical = metrics.s(3.dp, min = 2.dp),
+            ),
+            maxLines = 1,
+        )
     }
 }
 
@@ -838,11 +872,8 @@ private fun PressToPlayScreen(
             }
         }
 
-        // Version footer (initial title screen only)
-        Text(
-            text = "v${com.example.BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.labelSmall,
-            color = ParchmentWhite.copy(alpha = 0.58f),
+        // Version badge (initial title screen)
+        AppVersionBadge(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .testTag("title_version_footer"),
@@ -1028,14 +1059,11 @@ private fun MainMenuOverlay(
             )
         }
 
-        // Subtle version footer (title screen only)
-        Text(
-            text = "v${com.example.BuildConfig.VERSION_NAME}",
-            style = MaterialTheme.typography.labelSmall,
-            color = ParchmentWhite.copy(alpha = 0.56f),
+        // Version badge (main menu)
+        AppVersionBadge(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = metrics.padH, vertical = metrics.s(4.dp, min = 2.dp))
+                .padding(horizontal = metrics.padH)
                 .testTag("title_version_footer"),
         )
 
